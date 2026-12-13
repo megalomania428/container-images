@@ -1,0 +1,4 @@
+# cspell:ignore sysusers
+#
+# The system user of postgresql-appimage@.service; an existing postgres user is kept.
+u postgres - "PostgreSQL administrator" /var/lib/postgresql-appimage

@@ -11,11 +11,21 @@ app_count=0
 for dir in "${IMAGES_DIRS[@]}"; do
   tag="${dir#sources/}"
   metadata="$(_probe_vars "${dir}" metadata)"
-  package="${metadata%%|*}"
-  app_image="${metadata#*|}"
+  IFS='|' read -r package app_image container_image <<<"${metadata}"
   kind='img'
   [[ -n "${package}" ]] && kind='npm'
-  PKG_MATRIX+="{\"kind\":\"${kind}\",\"tag\":\"${tag}\"},"
+  if [[ "${container_image}" != [01] ]]; then
+    echo "[${dir}/vars.sh]: CONTAINER_IMAGE must be 0 or 1, not [${container_image}]" >&2
+    exit 66
+  fi
+  if [[ "${kind}" == 'npm' && "${container_image}" == '0' ]]; then
+    echo "[${dir}/vars.sh]: CONTAINER_IMAGE=0 is not supported by npm sources" >&2
+    exit 66
+  fi
+  # CONTAINER_IMAGE=0: the image only packs the AppImage and is never published
+  if [[ "${container_image}" == '1' ]]; then
+    PKG_MATRIX+="{\"kind\":\"${kind}\",\"tag\":\"${tag}\"},"
+  fi
   if [[ "${app_image}" == '1' ]]; then
     APP_MATRIX+="{\"tag\":\"${tag}\"},"
     app_count=$((app_count + 1))

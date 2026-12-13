@@ -17,9 +17,9 @@ CASE_RC=0
 # commits of the git fixture, set by make_git_fixture
 GIT_INIT=''
 GIT_C1=''
-# every source of the base fixture in matrix order; omega has no vars.sh
+# matrices of the whole base fixture: omega has no vars.sh, zeta builds no container
 ALL_PKG='img:alpha img:beta img:delta img:epsilon npm:gamma'
-ALL_APP='beta'
+ALL_APP='beta zeta'
 cleanup() {
   local rc=$?
   rm -rf "${WORK_DIR}"
@@ -41,13 +41,16 @@ write_source() {
   printf '#!/usr/bin/env bash\nset -ueo pipefail\n%s\n' "${body}" \
     >"${root}/sources/${name}/vars.sh"
 }
-# Base fixture: plain, AppImage, npm, shared directory/file and glob asset sources,
-# plus omega, the leftover of a source removed by git rm -r with an ignored _shared/.
+# Base fixture: plain, AppImage, AppImage-only, npm, shared directory/file and glob
+# asset sources, plus omega, the leftover of a source removed by git rm -r with an
+# ignored _shared/.
 make_fixture() {
   local root="$1"
   copy_scripts "${root}"
   write_source "${root}" alpha "IMAGE_VER='001'"
   write_source "${root}" beta 'APP_IMAGE=1'
+  write_source "${root}" zeta 'APP_IMAGE=1
+CONTAINER_IMAGE=0'
   write_source "${root}" gamma "NPM_PACKAGE='@raven428/gamma'"
   write_source "${root}" delta "SHARED_ASSETS=(
   '_shared/install/delta/:_shared/files'
@@ -225,6 +228,11 @@ main() {
   write_source "${WORK_DIR}/broken" kappa 'false'
   # empty: the scripts without any source
   copy_scripts "${WORK_DIR}/empty"
+  # invalid: the scripts plus sources with a wrong CONTAINER_IMAGE
+  copy_scripts "${WORK_DIR}/invalid"
+  write_source "${WORK_DIR}/invalid" lambda 'CONTAINER_IMAGE=2'
+  write_source "${WORK_DIR}/invalid" mu "NPM_PACKAGE='@raven428/mu'
+CONTAINER_IMAGE=0"
   make_git_fixture "${WORK_DIR}/git"
   # GitHub pull request and default branch push contexts reused by many cases
   local -a pr=(GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/1/merge
@@ -237,6 +245,8 @@ main() {
   run_case 'manual single source' 'img:alpha' '' MANUAL_IMAGES_DIRS='alpha/'
   run_case 'manual npm and AppImage kinds' 'img:beta npm:gamma' 'beta' \
     MANUAL_IMAGES_DIRS='gamma beta'
+  run_case 'manual AppImage-only source has no container' '' 'zeta' \
+    MANUAL_IMAGES_DIRS='zeta'
   run_dirs_case 'manual drops duplicates and sources/ prefix, keeps order' \
     'sources/beta sources/alpha' MANUAL_IMAGES_DIRS='sources/beta/ beta alpha// beta'
   run_case 'manual wins over schedule and diff' 'npm:gamma' '' \
@@ -258,6 +268,8 @@ main() {
     MANUAL_DIFF='sources/alpha/Dockerfile'
   run_case 'pull request repeated and mixed hits' 'img:beta npm:gamma' 'beta' \
     "${pr[@]}" MANUAL_DIFF=$'sources/beta/vars.sh\nsources/beta/x\nsources/gamma/y'
+  run_case 'pull request hit of an AppImage-only source' '' 'zeta' "${pr[@]}" \
+    MANUAL_DIFF='sources/zeta/x'
   run_case 'pull request removing a source builds nothing' '' '' "${pr[@]}" \
     MANUAL_DIFF='sources/omega/vars.sh'
   run_case 'pull request removing a source keeps live hits' 'img:alpha' '' \
@@ -380,6 +392,11 @@ main() {
     'failed to read [sources/kappa/vars.sh]' GITHUB_EVENT_NAME=schedule
   run_fail 'failing vars.sh breaks the SHARED_ASSETS scan' 66 \
     'failed to read [sources/kappa/vars.sh]' "${pr[@]}" MANUAL_DIFF='sources/alpha/x'
+  ROOT="${WORK_DIR}/invalid"
+  run_fail 'CONTAINER_IMAGE other than 0 or 1 fails' 66 \
+    'CONTAINER_IMAGE must be 0 or 1' MANUAL_IMAGES_DIRS='lambda'
+  run_fail 'CONTAINER_IMAGE=0 of an npm source fails' 66 \
+    'CONTAINER_IMAGE=0 is not supported' MANUAL_IMAGES_DIRS='mu'
   ROOT="${WORK_DIR}/empty"
   run_case 'tree without sources gives empty matrices' '' '' \
     GITHUB_EVENT_NAME=schedule

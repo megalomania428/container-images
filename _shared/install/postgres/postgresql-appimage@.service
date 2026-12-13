@@ -1,0 +1,42 @@
+# cspell:ignore PGDATA PGPORT MAINPID sysusers fusermount
+#
+# PostgreSQL cluster %i from @APP_NAME@, configured in
+# /etc/default/postgresql-appimage-%i: APPIMAGE, PGDATA, PGPORT and INITDB_ARGS.
+# The server gets PGPORT as -p, which overrides the port of the cluster setup.
+[Unit]
+Description=PostgreSQL @PG_MAJOR@ cluster %i from AppImage
+Documentation=https://www.postgresql.org/docs/@PG_MAJOR@/server-start.html
+After=network.target
+
+[Service]
+# PostgreSQL of Debian is built with --with-systemd and reports readiness itself
+Type=notify
+User=postgres
+Group=postgres
+Environment=PGDATA=/var/lib/postgresql-appimage/%i
+# the default of an environment file without PGPORT; its values override Environment=
+Environment=PGPORT=5432
+EnvironmentFile=/etc/default/postgresql-appimage-%i
+Environment=PG_OOM_ADJUST_FILE=/proc/self/oom_score_adj
+Environment=PG_OOM_ADJUST_VALUE=0
+ExecStartPre=/usr/local/sbin/postgresql-appimage %i init
+ExecStart=/usr/local/sbin/postgresql-appimage %i run postgres -D ${PGDATA} -p ${PGPORT}
+ExecReload=/bin/kill -HUP $MAINPID
+# The FUSE process of the mounted AppImage shares the cgroup: SIGTERM to it would
+# unmount the image in the middle of the shutdown checkpoint, so only postgres is
+# signalled.
+KillMode=mixed
+# systemd kills the FUSE process once postgres exits, which leaves a dead mount
+# behind. The mount lies in the private /tmp of the unit and goes away with it.
+PrivateTmp=yes
+KillSignal=SIGINT
+TimeoutSec=infinity
+OOMScoreAdjust=-900
+# the Debian default socket directory, shared with other clusters
+RuntimeDirectory=postgresql
+RuntimeDirectoryPreserve=yes
+StateDirectory=postgresql-appimage
+# NoNewPrivileges and the options implying it would break the setuid fusermount
+
+[Install]
+WantedBy=multi-user.target

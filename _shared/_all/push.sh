@@ -42,13 +42,27 @@ for IMAGE_DIR in "${IMAGES_DIRS[@]}"; do
   echo
   echo "pushing [${TAG}] from [${IMAGE_DIR}] dir…"
   NPM_PACKAGE=''
+  CONTAINER_IMAGE=1
   EXTRA_IMAGES=()
   # shellcheck disable=2034
   PUSHING=1
   # shellcheck source=/dev/null
   source "${IMAGE_DIR}/vars.sh"
+  # the same checks as in matrix.sh, for manual runs
+  if [[ "${CONTAINER_IMAGE}" != [01] ]]; then
+    echo "[${TAG}]: CONTAINER_IMAGE must be 0 or 1, not [${CONTAINER_IMAGE}]" >&2
+    exit 66
+  fi
+  if [[ -n "${NPM_PACKAGE}" && "${CONTAINER_IMAGE}" == '0' ]]; then
+    echo "[${TAG}]: CONTAINER_IMAGE=0 is not supported by npm sources" >&2
+    exit 66
+  fi
   if [[ -n "${NPM_PACKAGE}" ]]; then
     _npm_push "${TAG}"
+    continue
+  fi
+  if [[ "${CONTAINER_IMAGE}" == '0' ]]; then
+    echo "skipping [${TAG}]: CONTAINER_IMAGE=0, only its AppImage is published"
     continue
   fi
   _set_image_version

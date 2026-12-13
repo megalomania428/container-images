@@ -109,6 +109,10 @@ PATCH="${PWD}/sources/${NAME}/patches/00N-description.patch"
 - Paths inside the patch must be `a/<relative-path>` / `b/<relative-path>` so that `patch -p1` strips exactly one path component and lands in the right place.
 - Test the patched tree after applying all patches to confirm nothing is broken.
 
+## AppImage-only sources
+
+`CONTAINER_IMAGE=0` in `vars.sh` marks a source built only for its AppImage (`APP_IMAGE=1`): `matrix.sh` keeps it out of `PKG_MATRIX` and `push.sh` skips it, while `build.sh` still builds the image the AppImage is packed in. Only `0` and the default `1` are valid, and npm sources cannot use `0`.
+
 ## npm sources
 
 `NPM_PACKAGE` distinguishes an npm source from a container source. npm source `vars.sh` declares `UPSTREAM_URL` and `UPSTREAM_VER` for the pinned checkout, `PATCHSET` as a non-negative patchset number, and `NPM_CHECKS` as the allowed commands run before the one explicit build.

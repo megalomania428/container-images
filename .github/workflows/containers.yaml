@@ -102,6 +102,7 @@ jobs:
     timeout-minutes: 3
     runs-on: ubuntu-24.04
     needs:
+      - matrix
       - containers
       - matrix-tests
       - MegaLinter
@@ -111,4 +112,5 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")'
+          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success" or
+            (.key == "containers" and .value.result == "skipped"))'

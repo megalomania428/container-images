@@ -107,6 +107,8 @@ _probe_vars() {
     NPM_PACKAGE=''
     # shellcheck disable=2034
     APP_IMAGE=0
+    # shellcheck disable=2034
+    CONTAINER_IMAGE=1
     SHARED_ASSETS=()
     # shellcheck disable=SC1091,SC1090
     source "${_image}/vars.sh" >/dev/null
@@ -114,7 +116,8 @@ _probe_vars() {
     package) /usr/bin/env printf '%s' "${NPM_PACKAGE}" ;;
     assets) /usr/bin/env printf '%s\n' "${SHARED_ASSETS[@]:-}" ;;
     metadata)
-      /usr/bin/env printf '%s|%s\n' "${NPM_PACKAGE}" "${APP_IMAGE}"
+      /usr/bin/env printf '%s|%s|%s\n' "${NPM_PACKAGE}" "${APP_IMAGE}" \
+        "${CONTAINER_IMAGE}"
       ;;
     esac
   )

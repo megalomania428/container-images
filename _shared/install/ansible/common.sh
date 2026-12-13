@@ -121,6 +121,21 @@ get_package_deps() {
     ' | sort -u
 }
 
+# Succeeds for the base name of a glibc or compiler runtime library. Never bundle them:
+# they are always present on the host and tied to its kernel ABI, and a bundled older
+# glibc breaks host binaries like /usr/bin/env.
+is_host_lib() {
+  case "$1" in
+  libc.so* | libc-[0-9]*.so* | libpthread.so* | libpthread-[0-9]*.so* | \
+    libdl.so* | libdl-[0-9]*.so* | librt.so* | librt-[0-9]*.so* | libm.so* | \
+    libm-[0-9]*.so* | libgcc_s.so* | libstdc++.so* | ld-linux*.so* | \
+    ld-[0-9]*.so*)
+    return 0
+    ;;
+  esac
+  return 1
+}
+
 # Copies system package files into AppDir preserving paths.
 # Filter: bin/*, sbin/*, *.so*, grub modules, debootstrap scripts, keyrings.
 # Also processes all recursive deps of given packages.
@@ -146,17 +161,9 @@ copy_system_files() {
       */bin/* | */sbin/* | */*.so | */*.so.[0-9]* | */lib/grub/* | \
         */share/debootstrap/* | */share/keyrings/* | */share/ubuntu-keyring/* | \
         */share/grub/* | /etc/*)
-        # Never bundle glibc and core system libs — they are always
-        # present on the host and are tied to the kernel ABI.
-        # Bundling an older glibc breaks host binaries like /usr/bin/env.
-        case "$(basename "$src")" in
-        libc.so* | libc-[0-9]*.so* | libpthread.so* | libpthread-[0-9]*.so* | \
-          libdl.so* | libdl-[0-9]*.so* | librt.so* | librt-[0-9]*.so* | libm.so* | \
-          libm-[0-9]*.so* | libgcc_s.so* | libstdc++.so* | ld-linux*.so* | \
-          ld-[0-9]*.so*)
+        if is_host_lib "$(basename "$src")"; then
           continue
-          ;;
-        esac
+        fi
         dst="${appdir}${src}"
         mkdir -p "$(dirname "$dst")"
         if [[ -L "$src" ]]; then

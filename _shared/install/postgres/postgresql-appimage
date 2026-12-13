@@ -1,0 +1,261 @@
+#!/usr/bin/env bash
+# cspell:ignore initdb PGDATA fusermount psql pipefail errexit setpriv reuid regid
+# cspell:ignore shopt EUID readlink mapfile
+#
+# Host launcher of postgresql-appimage@.service, run as postgres or root.
+# Usage: postgresql-appimage <instance> init
+#        postgresql-appimage <instance> run <program> [<argument>…]
+set -ueo pipefail
+# a failing step inside $(…) must stop the launcher too; steps where errexit does not
+# act (process substitution, lists, conditions) are checked explicitly
+shopt -s inherit_errexit
+STATE_DIR='/var/lib/postgresql-appimage'
+RUNNER=()
+LOCK=''
+# the name of an extracted copy: the file name of the AppImage and its SHA-256
+KEY_RE='^[^/]+-[0-9a-f]{64}$'
+INSTANCE_RE='^[A-Za-z0-9_][A-Za-z0-9_.@-]*$'
+die() {
+  echo "postgresql-appimage: $*" >&2
+  exit 1
+}
+# Whether FUSE works is only known from outside the AppImage, so every run tries a
+# harmless mount first: a failed mount, no fusermount or a hung probe mean no FUSE.
+fuse_works() {
+  # the runtime skips mounting whenever APPIMAGE_EXTRACT_AND_RUN is set
+  env -u APPIMAGE_EXTRACT_AND_RUN timeout 60 "${APPIMAGE}" postgres --version \
+    >/dev/null 2>&1
+}
+# Bash tests like -e, -f, -d and -x and a glob report a denied access as a missing
+# file, so the state directories are checked for full access before they are searched.
+check_dir() {
+  [[ -d "$1" && ! -L "$1" && -O "$1" && -r "$1" && -w "$1" && -x "$1" ]] ||
+    die "[$1] is no directory of this user with read, write and search rights"
+}
+# Whether the copy KEY holds an executable AppRun. A copy that cannot be searched is an
+# error, not a missing copy: a missing one would be replaced.
+copy_ready() {
+  local dir="${STATE_DIR}/$1"
+  if [[ -d "${dir}" && ! -x "${dir}" ]]; then
+    die "the copy [$1] cannot be searched"
+  fi
+  [[ -x "${dir}/AppRun" ]]
+}
+# File names are bytes: names of AppImages, copies and instances are handled in the C
+# locale of the function. In a UTF-8 locale a name cut inside a character or not valid
+# UTF-8 would match no pattern.
+#
+# The locale of the started programs stays untouched.
+#
+# Cut the name of the AppImage to 128 bytes: with the dash and the SHA-256 the name of
+# a copy stays below the 255 bytes of a file name.
+short_name() {
+  local LC_ALL=C
+  printf '%s' "${1:0:128}"
+}
+key_valid() {
+  local LC_ALL=C
+  [[ "$1" =~ ${KEY_RE} ]]
+}
+instance_valid() {
+  local LC_ALL=C
+  [[ "$1" =~ ${INSTANCE_RE} ]]
+}
+# Remove a copy by renaming it into .extract first: an interrupted removal leaves only
+# a leftover there, removed by the next sweep. Needs the lock.
+remove_copy() {
+  local trash
+  mkdir -p "${STATE_DIR}/.extract" || die "cannot create [${STATE_DIR}/.extract]"
+  trash="$(mktemp -d "${STATE_DIR}/.extract/XXXXXX")" || die 'cannot create a trash'
+  mv -T "${STATE_DIR:?}/$1" "${trash}/copy" || die "cannot remove the copy [$1]"
+  rm -rf -- "${STATE_DIR}/.extract" || die "cannot remove [${STATE_DIR}/.extract]"
+}
+# Remove what no instance uses: leftovers of a killed extraction and copies no
+# instance points to. Needs the lock.
+sweep_state() {
+  local copy other pointer used
+  local -a copies=() pointers=() targets=()
+  # Without FUSE every server and client runs from the copy its instance points to,
+  # and only the holder of the lock extracts or switches pointers: nothing in use is
+  # removed.
+  #
+  # Temporary names start with a dot or lie in .extract: no instance and no copy can
+  # take them, since instance names never start with a dot and copy names end with a
+  # SHA-256.
+  rm -rf -- "${STATE_DIR}/.extract" || die "cannot remove [${STATE_DIR}/.extract]"
+  rm -f -- "${STATE_DIR}/instances/."*.new || die 'cannot remove temporary pointers'
+  # errexit does not see the failure of a process substitution, wait reports it
+  mapfile -d '' -t pointers < <(
+    find "${STATE_DIR}/instances" -mindepth 1 -maxdepth 1 -type f ! -name '.*' \
+      -printf '%f\0'
+  )
+  wait "$!" || die "cannot list [${STATE_DIR}/instances]"
+  for other in "${pointers[@]+"${pointers[@]}"}"; do
+    pointer="$(<"${STATE_DIR}/instances/${other}")" || die "cannot read [${other}]"
+    targets+=("${pointer}")
+  done
+  mapfile -d '' -t copies < <(
+    find "${STATE_DIR}" -mindepth 1 -maxdepth 1 -type d -printf '%f\0'
+  )
+  wait "$!" || die "cannot list [${STATE_DIR}]"
+  for copy in "${copies[@]+"${copies[@]}"}"; do
+    key_valid "${copy}" || continue
+    copy_ready "${copy}" || continue
+    # a data directory of an instance under the same name is never a copy
+    if [[ -e "${STATE_DIR}/instances/${copy}" ]]; then
+      continue
+    fi
+    used=0
+    for pointer in "${targets[@]+"${targets[@]}"}"; do
+      if [[ "${pointer}" == "${copy}" ]]; then
+        used=1
+      fi
+    done
+    if [[ "${used}" -eq 0 ]]; then
+      remove_copy "${copy}"
+    fi
+  done
+}
+# Take the lock of the state directory, held until release_state, and sweep it.
+lock_state() {
+  mkdir -p "${STATE_DIR}/instances" || die "cannot create [${STATE_DIR}/instances]"
+  exec {LOCK}>"${STATE_DIR}/.lock" || die "cannot open [${STATE_DIR}/.lock]"
+  flock "${LOCK}" || die "cannot lock [${STATE_DIR}]"
+  check_dir "${STATE_DIR}"
+  check_dir "${STATE_DIR}/instances"
+  sweep_state
+}
+release_state() {
+  exec {LOCK}>&- || die "cannot release [${STATE_DIR}]"
+}
+# Point the instance to the copy KEY, or to none for an empty KEY, then remove the
+# copy it pointed to before unless another instance still uses it. Needs the lock.
+point_instance() {
+  local key="$1" pointer="${STATE_DIR}/instances/${instance}"
+  if [[ -n "${key}" ]]; then
+    printf '%s\n' "${key}" >"${STATE_DIR}/instances/.${instance}.new" ||
+      die "cannot write the pointer of [${instance}]"
+    mv -f "${STATE_DIR}/instances/.${instance}.new" "${pointer}" ||
+      die "cannot write the pointer of [${instance}]"
+  else
+    rm -f -- "${pointer}" || die "cannot remove the pointer of [${instance}]"
+  fi
+  sweep_state
+}
+# Print the directory of the copy the instance points to, used without FUSE. A server
+# only runs from the copy of its instance, so the sweep never removes the copy of a
+# running server.
+extracted_dir() {
+  local pointer="${STATE_DIR}/instances/${instance}" name sum key='' target tmp
+  local fresh=0
+  lock_state
+  # run keeps an existing copy of the instance, which also gives clients the programs
+  # of its server
+  if [[ "${action}" != 'init' && -f "${pointer}" ]]; then
+    key="$(<"${pointer}")" || die "cannot read [${pointer}]"
+    key_valid "${key}" && copy_ready "${key}" || key=''
+  fi
+  # init, before every start of the unit, and run of an instance without a copy point
+  # it to the copy of the current APPIMAGE, extracted when missing; its name holds the
+  # file name and the SHA-256 of the file
+  if [[ -z "${key}" ]]; then
+    name="$(basename "${APPIMAGE}")" || die "cannot get the name of [${APPIMAGE}]"
+    name="$(short_name "${name}")" || die "cannot shorten the name [${name}]"
+    # from stdin, so the output has no file name that sha256sum could escape
+    sum="$(sha256sum <"${APPIMAGE}")" || die "cannot read [${APPIMAGE}]"
+    key="${name}-${sum%% *}"
+    target="${STATE_DIR}/${key}"
+    if ! copy_ready "${key}"; then
+      if [[ -e "${target}" ]]; then
+        remove_copy "${key}"
+      fi
+      mkdir -p "${STATE_DIR}/.extract" || die "cannot create [${STATE_DIR}/.extract]"
+      tmp="$(mktemp -d "${STATE_DIR}/.extract/XXXXXX")" || die 'cannot create a directory'
+      if ! (cd "${tmp}" && "${APPIMAGE}" --appimage-extract >/dev/null); then
+        rm -rf -- "${tmp}"
+        die "cannot extract [${APPIMAGE}]"
+      fi
+      sum="$(sha256sum <"${APPIMAGE}")" || die "cannot read [${APPIMAGE}]"
+      if [[ "${name}-${sum%% *}" != "${key}" ]]; then
+        rm -rf -- "${tmp}"
+        die "[${APPIMAGE}] changed while being extracted"
+      fi
+      mv -T "${tmp}/squashfs-root" "${target}" || die "cannot move the copy [${key}]"
+      rm -rf -- "${STATE_DIR}/.extract" || die "cannot remove [${STATE_DIR}/.extract]"
+      fresh=1
+    fi
+    point_instance "${key}"
+    if [[ "${fresh}" -eq 1 ]]; then
+      echo "postgresql-appimage: extracted [${APPIMAGE}] into [${target}]" >&2
+    fi
+  fi
+  release_state
+  printf '%s\n' "${STATE_DIR}/${key}"
+}
+select_runner() {
+  local dir
+  if fuse_works; then
+    RUNNER=(env -u APPIMAGE_EXTRACT_AND_RUN "${APPIMAGE}")
+    if [[ "${action}" == 'init' ]]; then
+      lock_state
+      point_instance ''
+      release_state
+    fi
+    return 0
+  fi
+  echo "postgresql-appimage: FUSE mount of [${APPIMAGE}] failed, using a copy" >&2
+  dir="$(extracted_dir)"
+  RUNNER=("${dir}/AppRun")
+}
+# Prepare the AppImage before every start of the unit, then run initdb only into an
+# empty or missing PGDATA, so a restart never touches data.
+init() {
+  # init belongs to ExecStartPre only: it switches the instance to the current
+  # AppImage, so run by hand under a running server it may remove the copy of that one
+  local -a args=()
+  local listing=''
+  : "${PGDATA:?PGDATA must be set}"
+  select_runner
+  if [[ -d "${PGDATA}" ]]; then
+    listing="$(ls -A -- "${PGDATA}")" || die "cannot list [${PGDATA}]"
+    if [[ -n "${listing}" ]]; then
+      echo "postgresql-appimage: [${PGDATA}] is not empty, initdb skipped" >&2
+      return 0
+    fi
+  fi
+  # INITDB_ARGS is split on whitespace without quote processing; the safe defaults
+  # before it let its own --auth* options override them
+  read -ra args <<<"${INITDB_ARGS:-}"
+  "${RUNNER[@]}" initdb -D "${PGDATA}" --auth-local=peer --auth-host=scram-sha-256 \
+    "${args[@]+"${args[@]}"}"
+}
+[[ $# -ge 2 ]] || die 'usage: postgresql-appimage <instance> init|run <program> […]'
+instance="$1"
+action="$2"
+shift 2
+instance_valid "${instance}" ||
+  die "invalid instance name [${instance}]"
+# The state directory belongs to postgres: root continues as postgres, so root neither
+# creates files there nor runs programs from it.
+if [[ "${EUID}" -eq 0 ]]; then
+  id -u postgres >/dev/null 2>&1 || die 'the user postgres does not exist'
+  self="$(readlink -f "$0")" || die "cannot resolve [$0]"
+  exec setpriv --reuid=postgres --regid=postgres --init-groups -- \
+    "${self}" "${instance}" "${action}" "$@"
+fi
+[[ "$(id -un)" == 'postgres' ]] || die 'run it as postgres or root'
+: "${APPIMAGE:?APPIMAGE must be set in /etc/default/postgresql-appimage-${instance}}"
+[[ -f "${APPIMAGE}" ]] || die "AppImage [${APPIMAGE}] not found"
+case "${action}" in
+init)
+  init
+  ;;
+run)
+  [[ $# -ge 1 ]] || die 'run needs a program, for example postgres'
+  select_runner
+  exec "${RUNNER[@]}" "$@"
+  ;;
+*)
+  die "unknown action [${action}], use init or run"
+  ;;
+esac

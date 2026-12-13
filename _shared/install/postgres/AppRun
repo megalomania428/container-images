@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# cspell:ignore sysusers psql RUNPATH pipefail readlink
+#
+# Entry point of the PostgreSQL AppImage, also run directly from an extracted copy.
+set -ueo pipefail
+# No LD_LIBRARY_PATH is set: every ELF file finds its libraries by its own RUNPATH, so
+# host programs started by the server, like archive_command, keep host libraries.
+PG_MAJOR='@PG_MAJOR@'
+APP_NAME='@APP_NAME@'
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+HERE="$(dirname "${SELF}")"
+PG_BIN="${HERE}/usr/lib/postgresql/${PG_MAJOR}/bin"
+SHARE="${HERE}/usr/share/postgresql-appimage"
+die() {
+  echo "install-systemd: $*" >&2
+  exit 1
+}
+# Install the launcher, the unit template, the sysusers.d fragment and the example
+# environment file under --root, or under / together with the system user and a reload.
+install_systemd() {
+  local root='' with_root=0 example line
+  local appimage="${APPIMAGE:-/opt/postgresql-appimage/${APP_NAME}.AppImage}"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --root)
+      [[ $# -ge 2 && -n "$2" ]] || {
+        echo 'install-systemd: --root needs a directory' >&2
+        exit 64
+      }
+      root="${2%/}"
+      with_root=1
+      shift 2
+      ;;
+    *)
+      echo "install-systemd: unknown argument [$1], usage: [--root DIR]" >&2
+      exit 64
+      ;;
+    esac
+  done
+  install -D -m 0755 "${SHARE}/postgresql-appimage" \
+    "${root}/usr/local/sbin/postgresql-appimage" || die 'cannot install the launcher'
+  install -D -m 0644 "${SHARE}/postgresql-appimage@.service" \
+    "${root}/etc/systemd/system/postgresql-appimage@.service" ||
+    die 'cannot install the unit'
+  install -D -m 0644 "${SHARE}/postgresql-appimage.sysusers" \
+    "${root}/etc/sysusers.d/postgresql-appimage.conf" || die 'cannot install sysusers.d'
+  # the runtime sets APPIMAGE to the absolute path of the started AppImage
+  if [[ "${appimage}" == *$'\n'* ]]; then
+    echo "install-systemd: the AppImage path [${appimage}] has a newline" >&2
+    exit 65
+  fi
+  # double quotes with these escapes read alike in EnvironmentFile and in the shell
+  appimage="${appimage//\\/\\\\}"
+  appimage="${appimage//\"/\\\"}"
+  appimage="${appimage//\$/\\\$}"
+  appimage="${appimage//\`/\\\`}"
+  example="${root}/etc/default/postgresql-appimage.example"
+  install -d -m 0755 "${root}/etc/default" || die "cannot create [${root}/etc/default]"
+  while IFS= read -r line; do
+    [[ "${line}" == 'APPIMAGE=@APPIMAGE@' ]] && line="APPIMAGE=\"${appimage}\""
+    printf '%s\n' "${line}"
+  done <"${SHARE}/postgresql-appimage.env" >"${example}" ||
+    die "cannot write [${example}]"
+  chmod 0644 "${example}" || die "cannot change the mode of [${example}]"
+  if [[ "${with_root}" -eq 0 ]]; then
+    systemd-sysusers /etc/sysusers.d/postgresql-appimage.conf ||
+      die 'systemd-sysusers failed'
+    systemctl daemon-reload || die 'systemctl daemon-reload failed'
+  fi
+  echo "installed postgresql-appimage@.service files under [${root:-/}]"
+}
+cmd="$(basename "${ARGV0:-$0}")"
+if [[ "${cmd}" != 'AppRun' && -x "${PG_BIN}/${cmd}" ]]; then
+  exec "${PG_BIN}/${cmd}" "$@"
+fi
+if [[ $# -gt 0 ]]; then
+  if [[ "$1" == 'install-systemd' ]]; then
+    shift
+    install_systemd "$@"
+    exit 0
+  fi
+  if [[ "$1" != */* && -n "$1" && -x "${PG_BIN}/$1" ]]; then
+    prog="$1"
+    shift
+    exec "${PG_BIN}/${prog}" "$@"
+  fi
+fi
+exec "${PG_BIN}/psql" "$@"
