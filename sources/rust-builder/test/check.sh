@@ -2,21 +2,32 @@
 set -ueo pipefail
 # cspell:ignore rustc rustup xwin msvc makensis ayatana appindicator librsvg nsis libsoup
 # cspell:ignore tauri nsdialogs nsisdl rstrtmgr propkey wordfunc strfunc filefunc
-# cspell:ignore gnupghome linuxdeploy libwebkit
+# cspell:ignore gnupghome linuxdeploy libwebkit rustfmt clippy profdata sysroot rustlib
+# cspell:ignore p7zip
 # Offline smoke test of the image, fed to bash in a container by test.sh.
 rustc --version | grep '^rustc 1\.99\.1 '
 rustup target list --installed | grep -x 'x86_64-pc-windows-msvc'
+cargo fmt --version
+cargo clippy --version
+llvm_bin="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin"
+[[ -x "${llvm_bin}/llvm-profdata" && -x "${llvm_bin}/llvm-cov" ]]
+cargo llvm-cov --version | grep '0\.9\.4'
 cargo xwin --version
 clang --version | grep 'clang version 19\.'
 lld-link --version | grep 'LLD 19\.'
 llvm-config --version | grep '^19\.'
-command -v 7z || command -v 7zz
+7z | grep 'p7zip Version'
+7zz | grep '^7-Zip (z) '
+jq --version
+typos --version | grep -x 'typos-cli 1\.53\.0'
 pkg-config --exists --print-errors webkit2gtk-4.1 libsoup-3.0 gtk+-3.0 \
   ayatana-appindicator3-0.1 librsvg-2.0 openssl
 work="$(mktemp -d)"
 cargo new --quiet --vcs none --name smoke "${work}/smoke"
 cargo build --quiet --offline --manifest-path "${work}/smoke/Cargo.toml"
 "${work}/smoke/target/debug/smoke" | grep -x 'Hello, world!'
+printf '\n#[test]\nfn smoke_test() {}\n' >>"${work}/smoke/src/main.rs"
+cargo llvm-cov --offline --manifest-path "${work}/smoke/Cargo.toml"
 makensis -VERSION | grep -x 'v3\.13'
 # The directives, includes and plugins of the Tauri installer template.
 cat >"${work}/smoke.nsi" <<NSI
