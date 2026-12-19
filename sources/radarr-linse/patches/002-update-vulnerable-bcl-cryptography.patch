@@ -1,0 +1,11 @@
+diff -ruN -x .git a/radarr/src/Radarr.Http/Radarr.Http.csproj b/radarr/src/Radarr.Http/Radarr.Http.csproj
+--- a/radarr/src/Radarr.Http/Radarr.Http.csproj	2026-12-19 14:48:16.512098684 +0000
++++ b/radarr/src/Radarr.Http/Radarr.Http.csproj	2026-12-19 15:07:28.235265367 +0000
+@@ -6,6 +6,7 @@
+     <PackageReference Include="FluentValidation" Version="9.5.4" />
+     <PackageReference Include="ImpromptuInterface" Version="8.1.0" />
+     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
++    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+     <PackageReference Include="NLog" Version="5.5.1" />
+   </ItemGroup>
+   <ItemGroup>
