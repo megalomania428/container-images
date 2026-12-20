@@ -1,0 +1,873 @@
+diff -ruN -x .git a/sources/frontend/src/InteractiveSearch/InteractiveSearch.tsx b/sources/frontend/src/InteractiveSearch/InteractiveSearch.tsx
+--- a/sources/frontend/src/InteractiveSearch/InteractiveSearch.tsx	2026-12-20 10:36:04.283036946 +0000
++++ b/sources/frontend/src/InteractiveSearch/InteractiveSearch.tsx	2026-12-20 11:48:10.371820304 +0000
+@@ -17,6 +17,7 @@
+   grabRelease,
+   setReleasesFilter,
+   setReleasesSort,
++  toggleReleaseBlocklist,
+ } from 'Store/Actions/releaseActions';
+ import createClientSideCollectionSelector from 'Store/Selectors/createClientSideCollectionSelector';
+ import getErrorMessage from 'Utilities/Object/getErrorMessage';
+@@ -162,6 +163,13 @@
+     [dispatch]
+   );
+ 
++  const handleBlocklistPress = useCallback(
++    (payload: object) => {
++      dispatch(toggleReleaseBlocklist(payload));
++    },
++    [dispatch]
++  );
++
+   useEffect(
+     () => {
+       // Only fetch releases if they are not already being fetched and not yet populated.
+@@ -235,6 +243,7 @@
+                   {...item}
+                   searchPayload={searchPayload}
+                   onGrabPress={handleGrabPress}
++                  onBlocklistPress={handleBlocklistPress}
+                 />
+               );
+             })}
+diff -ruN -x .git a/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css b/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css
+--- a/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css	2026-12-20 10:36:04.283036946 +0000
++++ b/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css	2026-12-20 11:48:21.768095357 +0000
+@@ -51,10 +51,6 @@
+   width: 75px;
+ }
+ 
+-.blocklistIconContainer {
+-  margin-left: 5px;
+-}
+-
+ .age,
+ .size {
+   composes: cell from '~Components/Table/Cells/TableRowCell.css';
+diff -ruN -x .git a/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css.d.ts b/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css.d.ts
+--- a/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css.d.ts	2026-12-20 10:36:04.283036946 +0000
++++ b/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.css.d.ts	2026-12-20 11:48:21.764095261 +0000
+@@ -2,7 +2,6 @@
+ // Please do not change this file!
+ interface CssExports {
+   'age': string;
+-  'blocklistIconContainer': string;
+   'customFormatScore': string;
+   'download': string;
+   'downloadIcon': string;
+diff -ruN -x .git a/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.tsx b/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.tsx
+--- a/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.tsx	2026-12-20 10:36:04.287037045 +0000
++++ b/sources/frontend/src/InteractiveSearch/InteractiveSearchRow.tsx	2026-12-20 11:54:53.333549876 +0000
+@@ -69,9 +69,22 @@
+   return translate('AddToDownloadQueue');
+ }
+ 
++function getBlocklistKind(isBlocklisted: boolean, blocklistError?: string) {
++  if (blocklistError) {
++    return kinds.WARNING;
++  }
++
++  if (isBlocklisted) {
++    return kinds.DANGER;
++  }
++
++  return kinds.DISABLED;
++}
++
+ interface InteractiveSearchRowProps extends Release {
+   searchPayload: InteractiveSearchPayload;
+   onGrabPress(...args: unknown[]): void;
++  onBlocklistPress(...args: unknown[]): void;
+ }
+ 
+ function InteractiveSearchRow(props: InteractiveSearchRowProps) {
+@@ -98,11 +111,15 @@
+     indexerFlags = [],
+     rejections = [],
+     downloadAllowed,
++    blocklistIds = [],
+     isGrabbing = false,
+     isGrabbed = false,
+     grabError,
++    isBlocklisting = false,
++    blocklistError,
+     searchPayload,
+     onGrabPress,
++    onBlocklistPress,
+   } = props;
+ 
+   const { longDateFormat, timeFormat } = useSelector(
+@@ -112,13 +129,48 @@
+   const [isConfirmGrabModalOpen, setIsConfirmGrabModalOpen] = useState(false);
+   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
+ 
+-  const isBlocklisted = useMemo(() => {
+-    return (
+-      rejections.findIndex((reason) =>
+-        reason.toLowerCase().includes('blocklisted')
+-      ) >= 0
+-    );
+-  }, [rejections]);
++  const isBlocklisted = blocklistIds.length > 0;
++  const isBlocklistDisabled = mappedMovieId == null;
++
++  const blocklistTitle = useMemo(() => {
++    if (blocklistError) {
++      return blocklistError;
++    }
++
++    if (isBlocklistDisabled) {
++      return translate('BlocklistUnmatchedRelease');
++    }
++
++    if (!isBlocklisted) {
++      return translate('AddToBlocklist');
++    }
++
++    const blocklistedTitle = history?.failed
++      ? translate('BlocklistedAt', {
++          date: formatDateTime(history.failed, longDateFormat, timeFormat, {
++            includeSeconds: true,
++          }),
++        })
++      : translate('Blocklisted');
++
++    return `${blocklistedTitle}\n${translate('RemoveFromBlocklist')}`;
++  }, [
++    blocklistError,
++    isBlocklistDisabled,
++    isBlocklisted,
++    history,
++    longDateFormat,
++    timeFormat,
++  ]);
++
++  const onBlocklistPressWrapper = useCallback(() => {
++    onBlocklistPress({
++      guid,
++      indexerId,
++      movieId: searchPayload.movieId,
++      isBlocklisted,
++    });
++  }, [guid, indexerId, searchPayload, isBlocklisted, onBlocklistPress]);
+ 
+   const onGrabPressWrapper = useCallback(() => {
+     if (downloadAllowed) {
+@@ -213,27 +265,15 @@
+           />
+         ) : null}
+ 
+-        {isBlocklisted ? (
+-          <Icon
+-            containerClassName={
+-              history ? styles.blocklistIconContainer : undefined
+-            }
+-            name={icons.BLOCKLIST}
+-            kind={kinds.DANGER}
+-            title={
+-              history?.failed
+-                ? `${translate('BlocklistedAt', {
+-                    date: formatDateTime(
+-                      history.failed,
+-                      longDateFormat,
+-                      timeFormat,
+-                      { includeSeconds: true }
+-                    ),
+-                  })}`
+-                : translate('Blocklisted')
+-            }
+-          />
+-        ) : null}
++        <SpinnerIconButton
++          name={icons.BLOCKLIST}
++          kind={getBlocklistKind(isBlocklisted, blocklistError)}
++          size={14}
++          title={blocklistTitle}
++          isDisabled={isBlocklistDisabled}
++          isSpinning={isBlocklisting}
++          onPress={onBlocklistPressWrapper}
++        />
+       </TableRowCell>
+ 
+       <TableRowCell className={styles.size}>{formatBytes(size)}</TableRowCell>
+diff -ruN -x .git a/sources/frontend/src/Store/Actions/releaseActions.js b/sources/frontend/src/Store/Actions/releaseActions.js
+--- a/sources/frontend/src/Store/Actions/releaseActions.js	2026-12-20 10:36:04.411040076 +0000
++++ b/sources/frontend/src/Store/Actions/releaseActions.js	2026-12-20 11:48:10.371820304 +0000
+@@ -235,6 +235,7 @@
+ export const SET_RELEASES_SORT = 'releases/setReleasesSort';
+ export const CLEAR_RELEASES = 'releases/clearReleases';
+ export const GRAB_RELEASE = 'releases/grabRelease';
++export const TOGGLE_RELEASE_BLOCKLIST = 'releases/toggleReleaseBlocklist';
+ export const UPDATE_RELEASE = 'releases/updateRelease';
+ export const SET_RELEASES_FILTER = 'releases/setMovieReleasesFilter';
+ 
+@@ -246,6 +247,7 @@
+ export const setReleasesSort = createAction(SET_RELEASES_SORT);
+ export const clearReleases = createAction(CLEAR_RELEASES);
+ export const grabRelease = createThunk(GRAB_RELEASE);
++export const toggleReleaseBlocklist = createThunk(TOGGLE_RELEASE_BLOCKLIST);
+ export const updateRelease = createAction(UPDATE_RELEASE);
+ export const setReleasesFilter = createAction(SET_RELEASES_FILTER);
+ 
+@@ -303,6 +305,51 @@
+         grabError
+       }));
+     });
++  },
++
++  [TOGGLE_RELEASE_BLOCKLIST]: function(getState, payload, dispatch) {
++    const {
++      isBlocklisted,
++      ...release
++    } = payload;
++
++    const guid = release.guid;
++
++    dispatch(updateRelease({ guid, isBlocklisting: true, blocklistError: null }));
++
++    const promise = createAjaxRequest({
++      url: '/release/blocklist',
++      method: isBlocklisted ? 'DELETE' : 'POST',
++      dataType: 'json',
++      contentType: 'application/json',
++      data: JSON.stringify(release)
++    }).request;
++
++    promise.done((data) => {
++      dispatch(updateRelease({
++        guid,
++        mappedMovieId: data.mappedMovieId,
++        approved: data.approved,
++        temporarilyRejected: data.temporarilyRejected,
++        rejected: data.rejected,
++        rejections: data.rejections,
++        movieRequested: data.movieRequested,
++        downloadAllowed: data.downloadAllowed,
++        blocklistIds: data.blocklistIds,
++        isBlocklisting: false,
++        blocklistError: null
++      }));
++    });
++
++    promise.fail((xhr) => {
++      const blocklistError = xhr.responseJSON && xhr.responseJSON.message || translate('BlocklistReleaseError');
++
++      dispatch(updateRelease({
++        guid,
++        isBlocklisting: false,
++        blocklistError
++      }));
++    });
+   }
+ });
+ 
+diff -ruN -x .git a/sources/frontend/src/typings/Release.ts b/sources/frontend/src/typings/Release.ts
+--- a/sources/frontend/src/typings/Release.ts	2026-12-20 10:36:04.455041152 +0000
++++ b/sources/frontend/src/typings/Release.ts	2026-12-20 11:48:10.347819725 +0000
+@@ -27,10 +27,16 @@
+   history?: ReleaseHistory;
+   movieRequested: boolean;
+   downloadAllowed: boolean;
++  approved: boolean;
++  temporarilyRejected: boolean;
++  rejected: boolean;
++  blocklistIds: number[];
+ 
+   isGrabbing?: boolean;
+   isGrabbed?: boolean;
+   grabError?: string;
++  isBlocklisting?: boolean;
++  blocklistError?: string;
+ }
+ 
+ export interface ReleaseHistory {
+diff -ruN -x .git a/sources/src/NzbDrone.Core/Blocklisting/BlocklistService.cs b/sources/src/NzbDrone.Core/Blocklisting/BlocklistService.cs
+--- a/sources/src/NzbDrone.Core/Blocklisting/BlocklistService.cs	2026-12-20 10:36:04.631045454 +0000
++++ b/sources/src/NzbDrone.Core/Blocklisting/BlocklistService.cs	2026-12-20 13:07:50.533442844 +0000
+@@ -16,10 +16,11 @@
+     public interface IBlocklistService
+     {
+         bool Blocklisted(int movieId, ReleaseInfo release);
++        List<Blocklist> BlocklistedItems(int movieId, ReleaseInfo release);
+         bool BlocklistedTorrentHash(int movieId, string hash);
+         PagingSpec<Blocklist> Paged(PagingSpec<Blocklist> pagingSpec);
+         List<Blocklist> GetByMovieId(int movieId);
+-        void Block(RemoteMovie remoteMovie, string message);
++        Blocklist Block(RemoteMovie remoteMovie, string message);
+         void Delete(int id);
+         void Delete(List<int> ids);
+     }
+@@ -39,28 +40,41 @@
+ 
+         public bool Blocklisted(int movieId, ReleaseInfo release)
+         {
++            return BlocklistedItems(movieId, release).Any();
++        }
++
++        public List<Blocklist> BlocklistedItems(int movieId, ReleaseInfo release)
++        {
+             if (release.DownloadProtocol == DownloadProtocol.Torrent)
+             {
+                 if (release is not TorrentInfo torrentInfo)
+                 {
+-                    return false;
++                    return new List<Blocklist>();
+                 }
+ 
+                 if (torrentInfo.InfoHash.IsNotNullOrWhiteSpace())
+                 {
+-                    var blocklistedByTorrentInfohash = _blocklistRepository.BlocklistedByTorrentInfoHash(movieId, torrentInfo.InfoHash);
++                    var blocklistedByTorrentInfohash = _blocklistRepository.BlocklistedByTorrentInfoHash(movieId, torrentInfo.InfoHash)
++                        .Where(b => SameTorrent(b, torrentInfo));
++
++                    // Grabbing writes the hash into the cached release, entries blocklisted before the grab have none
++                    var blocklistedWithoutInfohash = _blocklistRepository.BlocklistedByTitle(movieId, release.Title)
++                        .Where(b => b.Protocol == DownloadProtocol.Torrent && b.TorrentInfoHash.IsNullOrWhiteSpace())
++                        .Where(b => b.Indexer.IsNullOrWhiteSpace() || b.Indexer.Equals(release.Indexer, StringComparison.InvariantCultureIgnoreCase));
+ 
+-                    return blocklistedByTorrentInfohash.Any(b => SameTorrent(b, torrentInfo));
++                    return blocklistedByTorrentInfohash.Concat(blocklistedWithoutInfohash).ToList();
+                 }
+ 
+                 return _blocklistRepository.BlocklistedByTitle(movieId, release.Title)
+                     .Where(b => b.Protocol == DownloadProtocol.Torrent)
+-                    .Any(b => SameTorrent(b, torrentInfo));
++                    .Where(b => SameTorrent(b, torrentInfo))
++                    .ToList();
+             }
+ 
+             return _blocklistRepository.BlocklistedByTitle(movieId, release.Title)
+                 .Where(b => b.Protocol == DownloadProtocol.Usenet)
+-                .Any(b => SameNzb(b, release));
++                .Where(b => SameNzb(b, release))
++                .ToList();
+         }
+ 
+         public bool BlocklistedTorrentHash(int movieId, string hash)
+@@ -79,7 +93,7 @@
+             return _blocklistRepository.BlocklistedByMovie(movieId);
+         }
+ 
+-        public void Block(RemoteMovie remoteMovie, string message)
++        public Blocklist Block(RemoteMovie remoteMovie, string message)
+         {
+             var blocklist = new Blocklist
+                             {
+@@ -100,7 +114,7 @@
+                 blocklist.TorrentInfoHash = torrentRelease.InfoHash;
+             }
+ 
+-            _blocklistRepository.Insert(blocklist);
++            return _blocklistRepository.Insert(blocklist);
+         }
+ 
+         public void Delete(int id)
+diff -ruN -x .git a/sources/src/NzbDrone.Core/IndexerSearch/ReleaseSearchService.cs b/sources/src/NzbDrone.Core/IndexerSearch/ReleaseSearchService.cs
+--- a/sources/src/NzbDrone.Core/IndexerSearch/ReleaseSearchService.cs	2026-12-20 10:36:04.791049365 +0000
++++ b/sources/src/NzbDrone.Core/IndexerSearch/ReleaseSearchService.cs	2026-12-20 11:47:32.402903971 +0000
+@@ -19,6 +19,7 @@
+     {
+         Task<List<DownloadDecision>> MovieSearch(int movieId, bool userInvokedSearch, bool interactiveSearch);
+         Task<List<DownloadDecision>> MovieSearch(Movie movie, bool userInvokedSearch, bool interactiveSearch);
++        DownloadDecision InteractiveSearchDecision(Movie movie, ReleaseInfo release);
+     }
+ 
+     public class ReleaseSearchService : ISearchForReleases
+@@ -65,6 +66,15 @@
+             return DeDupeDecisions(downloadDecisions);
+         }
+ 
++        public DownloadDecision InteractiveSearchDecision(Movie movie, ReleaseInfo release)
++        {
++            movie.MovieMetadata.Value.Translations = _movieTranslationService.GetAllTranslationsForMovieMetadata(movie.MovieMetadataId);
++
++            var searchSpec = Get<MovieSearchCriteria>(movie, true, true);
++
++            return _makeDownloadDecision.GetSearchDecision(new List<ReleaseInfo> { release }, searchSpec).Single();
++        }
++
+         private TSpec Get<TSpec>(Movie movie, bool userInvokedSearch, bool interactiveSearch)
+             where TSpec : SearchCriteriaBase, new()
+         {
+diff -ruN -x .git a/sources/src/NzbDrone.Core/Localization/Core/en.json b/sources/src/NzbDrone.Core/Localization/Core/en.json
+--- a/sources/src/NzbDrone.Core/Localization/Core/en.json	2026-12-20 10:36:04.823050148 +0000
++++ b/sources/src/NzbDrone.Core/Localization/Core/en.json	2026-12-20 11:48:10.347819725 +0000
+@@ -48,6 +48,7 @@
+   "AddRestriction": "Add Restriction",
+   "AddRootFolder": "Add Root Folder",
+   "AddRootFolderError": "Unable to add root folder",
++  "AddToBlocklist": "Add to blocklist",
+   "AddToDownloadQueue": "Add to download queue",
+   "Added": "Added",
+   "AddedToDownloadQueue": "Added to download queue",
+@@ -167,8 +168,10 @@
+   "BlocklistOnly": "Blocklist Only",
+   "BlocklistOnlyHint": "Blocklist without searching for a replacement",
+   "BlocklistRelease": "Blocklist Release",
++  "BlocklistReleaseError": "Unable to update the blocklist for this release",
+   "BlocklistReleaseHelpText": "Blocks this release from being redownloaded by {appName} via RSS or Automatic Search",
+   "BlocklistReleases": "Blocklist Releases",
++  "BlocklistUnmatchedRelease": "Release is not matched to a movie and can't be blocklisted",
+   "Blocklisted": "Blocklisted",
+   "BlocklistedAt": "Blocklisted at {date}",
+   "Branch": "Branch",
+diff -ruN -x .git a/sources/src/NzbDrone.Core.Test/Blocklisting/BlocklistServiceFixture.cs b/sources/src/NzbDrone.Core.Test/Blocklisting/BlocklistServiceFixture.cs
+--- a/sources/src/NzbDrone.Core.Test/Blocklisting/BlocklistServiceFixture.cs	2026-12-20 10:36:04.515042619 +0000
++++ b/sources/src/NzbDrone.Core.Test/Blocklisting/BlocklistServiceFixture.cs	2026-12-20 13:08:01.229705254 +0000
+@@ -1,8 +1,15 @@
+ using System;
++using System.Collections.Generic;
++using System.Linq;
++using FluentAssertions;
+ using Moq;
+ using NUnit.Framework;
+ using NzbDrone.Core.Blocklisting;
+ using NzbDrone.Core.Download;
++using NzbDrone.Core.Indexers;
++using NzbDrone.Core.Languages;
++using NzbDrone.Core.Movies;
++using NzbDrone.Core.Parser.Model;
+ using NzbDrone.Core.Qualities;
+ using NzbDrone.Core.Test.Framework;
+ 
+@@ -52,5 +59,139 @@
+             Mocker.GetMock<IBlocklistRepository>()
+                 .Verify(v => v.Insert(It.Is<Blocklist>(b => b.MovieId == _event.MovieId)), Times.Once());
+         }
++
++        [Test]
++        public void should_return_inserted_blocklist_when_blocking()
++        {
++            var remoteMovie = new RemoteMovie
++            {
++                Movie = new Movie { Id = 7 },
++                Release = new TorrentInfo
++                {
++                    Title = "Movie.Title.2024.1080p.BluRay.x264-RLS",
++                    DownloadProtocol = DownloadProtocol.Torrent,
++                    Indexer = "Indexer",
++                    InfoHash = "ABCDEF"
++                },
++                ParsedMovieInfo = new ParsedMovieInfo
++                {
++                    Quality = new QualityModel(),
++                    Languages = new List<Language>()
++                }
++            };
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.Insert(It.IsAny<Blocklist>()))
++                .Returns<Blocklist>(b =>
++                {
++                    b.Id = 12;
++                    return b;
++                });
++
++            var blocklist = Subject.Block(remoteMovie, "Manually blocklisted");
++
++            blocklist.Id.Should().Be(12);
++            blocklist.MovieId.Should().Be(7);
++            blocklist.TorrentInfoHash.Should().Be("ABCDEF");
++        }
++
++        [Test]
++        public void should_return_all_matching_usenet_blocklist_items()
++        {
++            var publishDate = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
++            var release = new ReleaseInfo
++            {
++                Title = "Movie.Title.2024.1080p.BluRay.x264-RLS",
++                DownloadProtocol = DownloadProtocol.Usenet,
++                Indexer = "Indexer",
++                PublishDate = publishDate,
++                Size = 1000
++            };
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.BlocklistedByTitle(7, release.Title))
++                .Returns(new List<Blocklist>
++                {
++                    new Blocklist { Id = 1, Protocol = DownloadProtocol.Usenet, Indexer = "Indexer", PublishedDate = publishDate },
++                    new Blocklist { Id = 2, Protocol = DownloadProtocol.Usenet, Indexer = "Indexer", PublishedDate = publishDate },
++                    new Blocklist { Id = 3, Protocol = DownloadProtocol.Usenet, Indexer = "Indexer", PublishedDate = publishDate.AddDays(-1) },
++                    new Blocklist { Id = 4, Protocol = DownloadProtocol.Torrent, Indexer = "Indexer", PublishedDate = publishDate }
++                });
++
++            Subject.BlocklistedItems(7, release).Select(b => b.Id).Should().BeEquivalentTo(new[] { 1, 2 });
++            Subject.Blocklisted(7, release).Should().BeTrue();
++        }
++
++        [Test]
++        public void should_return_torrent_blocklist_items_with_same_info_hash()
++        {
++            var release = new TorrentInfo
++            {
++                Title = "Movie.Title.2024.1080p.BluRay.x264-RLS",
++                DownloadProtocol = DownloadProtocol.Torrent,
++                Indexer = "Indexer",
++                InfoHash = "ABCDEF"
++            };
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.BlocklistedByTorrentInfoHash(7, "ABCDEF"))
++                .Returns(new List<Blocklist>
++                {
++                    new Blocklist { Id = 5, Protocol = DownloadProtocol.Torrent, TorrentInfoHash = "abcdef" },
++                    new Blocklist { Id = 6, Protocol = DownloadProtocol.Torrent, TorrentInfoHash = "abcdef0" }
++                });
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.BlocklistedByTitle(7, release.Title))
++                .Returns(new List<Blocklist>());
++
++            Subject.BlocklistedItems(7, release).Select(b => b.Id).Should().BeEquivalentTo(new[] { 5 });
++        }
++
++        [Test]
++        public void should_return_torrent_blocklist_items_without_info_hash_for_release_with_info_hash()
++        {
++            var release = new TorrentInfo
++            {
++                Title = "Movie.Title.2024.1080p.BluRay.x264-RLS",
++                DownloadProtocol = DownloadProtocol.Torrent,
++                Indexer = "Indexer",
++                InfoHash = "ABCDEF"
++            };
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.BlocklistedByTorrentInfoHash(7, "ABCDEF"))
++                .Returns(new List<Blocklist>
++                {
++                    new Blocklist { Id = 5, Protocol = DownloadProtocol.Torrent, TorrentInfoHash = "abcdef" }
++                });
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.BlocklistedByTitle(7, release.Title))
++                .Returns(new List<Blocklist>
++                {
++                    new Blocklist { Id = 5, Protocol = DownloadProtocol.Torrent, Indexer = "Indexer", TorrentInfoHash = "abcdef" },
++                    new Blocklist { Id = 7, Protocol = DownloadProtocol.Torrent, Indexer = "indexer" },
++                    new Blocklist { Id = 8, Protocol = DownloadProtocol.Torrent, TorrentInfoHash = "" },
++                    new Blocklist { Id = 9, Protocol = DownloadProtocol.Torrent, Indexer = "Other" },
++                    new Blocklist { Id = 10, Protocol = DownloadProtocol.Usenet, Indexer = "Indexer" },
++                    new Blocklist { Id = 11, Protocol = DownloadProtocol.Torrent, Indexer = "Indexer", TorrentInfoHash = "123456" }
++                });
++
++            Subject.BlocklistedItems(7, release).Select(b => b.Id).Should().BeEquivalentTo(new[] { 5, 7, 8 });
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.BlocklistedByTorrentInfoHash(7, "ABCDEF"))
++                .Returns(new List<Blocklist>());
++
++            Mocker.GetMock<IBlocklistRepository>()
++                .Setup(s => s.BlocklistedByTitle(7, release.Title))
++                .Returns(new List<Blocklist>
++                {
++                    new Blocklist { Id = 7, Protocol = DownloadProtocol.Torrent, Indexer = "Indexer" }
++                });
++
++            Subject.Blocklisted(7, release).Should().BeTrue();
++        }
+     }
+ }
+diff -ruN -x .git a/sources/src/NzbDrone.Core.Test/IndexerSearchTests/ReleaseSearchServiceFixture.cs b/sources/src/NzbDrone.Core.Test/IndexerSearchTests/ReleaseSearchServiceFixture.cs
+--- a/sources/src/NzbDrone.Core.Test/IndexerSearchTests/ReleaseSearchServiceFixture.cs	2026-12-20 10:36:04.587044379 +0000
++++ b/sources/src/NzbDrone.Core.Test/IndexerSearchTests/ReleaseSearchServiceFixture.cs	2026-12-20 11:47:58.731539370 +0000
+@@ -156,5 +156,33 @@
+ 
+             criteria.Count.Should().Be(0);
+         }
++
++        [Test]
++        public void interactive_search_decision_should_evaluate_release_with_interactive_search_criteria()
++        {
++            var release = new Parser.Model.ReleaseInfo { Title = "Movie.Title.2024.1080p.BluRay.x264-RLS" };
++            var decision = new DownloadDecision(new Parser.Model.RemoteMovie { Release = release });
++            List<Parser.Model.ReleaseInfo> reports = null;
++            SearchCriteriaBase criteria = null;
++
++            Mocker.GetMock<IMakeDownloadDecision>()
++                .Setup(s => s.GetSearchDecision(It.IsAny<List<Parser.Model.ReleaseInfo>>(), It.IsAny<SearchCriteriaBase>()))
++                .Callback<List<Parser.Model.ReleaseInfo>, SearchCriteriaBase>((r, c) =>
++                {
++                    reports = r;
++                    criteria = c;
++                })
++                .Returns(new List<DownloadDecision> { decision });
++
++            Subject.InteractiveSearchDecision(_movie, release).Should().BeSameAs(decision);
++
++            reports.Should().ContainSingle().Which.Should().BeSameAs(release);
++            criteria.Should().BeOfType<MovieSearchCriteria>();
++            criteria.Movie.Should().BeSameAs(_movie);
++            criteria.UserInvokedSearch.Should().BeTrue();
++            criteria.InteractiveSearch.Should().BeTrue();
++
++            _mockIndexer.Verify(v => v.Fetch(It.IsAny<MovieSearchCriteria>()), Times.Never());
++        }
+     }
+ }
+diff -ruN -x .git a/sources/src/NzbDrone.Integration.Test/ApiTests/BlocklistFixture.cs b/sources/src/NzbDrone.Integration.Test/ApiTests/BlocklistFixture.cs
+--- a/sources/src/NzbDrone.Integration.Test/ApiTests/BlocklistFixture.cs	2026-12-20 10:36:04.983054059 +0000
++++ b/sources/src/NzbDrone.Integration.Test/ApiTests/BlocklistFixture.cs	2026-12-20 11:47:58.719539080 +0000
+@@ -1,40 +1,34 @@
++using System.Net;
+ using FluentAssertions;
+ using NUnit.Framework;
+-using Radarr.Api.V3.Movies;
++using Radarr.Api.V3.Indexers;
+ 
+ namespace NzbDrone.Integration.Test.ApiTests
+ {
+     [TestFixture]
+     public class BlocklistFixture : IntegrationTest
+     {
+-        private MovieResource _movie;
+-
+         [Test]
+-        [Ignore("Adding to blocklist not supported")]
+-        public void should_be_able_to_add_to_blocklist()
++        public void should_not_be_able_to_add_uncached_release_to_blocklist()
+         {
+-            _movie = EnsureMovie(11, "The Blocklist");
++            var request = Releases.BuildRequest("blocklist");
++            request.AddJsonBody(new ReleaseResource { Guid = "unknown", IndexerId = 1, MovieId = 1 });
++
++            Releases.Post<object>(request, HttpStatusCode.NotFound);
+ 
+-            Blocklist.Post(new Radarr.Api.V3.Blocklist.BlocklistResource
+-            {
+-                MovieId = _movie.Id,
+-                SourceTitle = "Blocklist.S01E01.Brought.To.You.By-BoomBoxHD"
+-            });
++            Blocklist.GetPaged(0, 1000, "date", "desc").TotalRecords.Should().Be(0);
+         }
+ 
+         [Test]
+-        [Ignore("Adding to blocklist not supported")]
+         public void should_be_able_to_get_all_blocklisted()
+         {
+             var result = Blocklist.GetPaged(0, 1000, "date", "desc");
+ 
+             result.Should().NotBeNull();
+-            result.TotalRecords.Should().Be(1);
+-            result.Records.Should().NotBeNullOrEmpty();
++            result.TotalRecords.Should().Be(0);
+         }
+ 
+         [Test]
+-        [Ignore("Adding to blocklist not supported")]
+         public void should_be_able_to_remove_from_blocklist()
+         {
+             Blocklist.Delete(1);
+diff -ruN -x .git a/sources/src/NzbDrone.Integration.Test/ApiTests/ReleaseFixture.cs b/sources/src/NzbDrone.Integration.Test/ApiTests/ReleaseFixture.cs
+--- a/sources/src/NzbDrone.Integration.Test/ApiTests/ReleaseFixture.cs	2026-12-20 10:36:04.983054059 +0000
++++ b/sources/src/NzbDrone.Integration.Test/ApiTests/ReleaseFixture.cs	2026-12-20 11:47:58.731539370 +0000
+@@ -7,10 +7,10 @@
+ namespace NzbDrone.Integration.Test.ApiTests
+ {
+     [TestFixture]
+-    [Ignore("Need mock Newznab to test")]
+     public class ReleaseFixture : IntegrationTest
+     {
+         [Test]
++        [Ignore("Need mock Newznab to test")]
+         public void should_only_have_unknown_movie_releases()
+         {
+             var releases = Releases.All();
+@@ -23,12 +23,13 @@
+         [Test]
+         public void should_reject_unknown_release()
+         {
+-            var result = Releases.Post(new ReleaseResource { Guid = "unknown" }, HttpStatusCode.NotFound);
++            var result = Releases.Post(new ReleaseResource { Guid = "unknown", IndexerId = 1 }, HttpStatusCode.NotFound);
+ 
+             result.Id.Should().Be(0);
+         }
+ 
+         [Test]
++        [Ignore("Need mock Newznab to test")]
+         public void should_accept_request_with_only_guid_supplied()
+         {
+             var releases = Releases.All();
+diff -ruN -x .git a/sources/src/Radarr.Api.V3/Indexers/ReleaseController.cs b/sources/src/Radarr.Api.V3/Indexers/ReleaseController.cs
+--- a/sources/src/Radarr.Api.V3/Indexers/ReleaseController.cs	2026-12-20 10:36:05.023055037 +0000
++++ b/sources/src/Radarr.Api.V3/Indexers/ReleaseController.cs	2026-12-20 11:47:32.434904743 +0000
+@@ -10,6 +10,7 @@
+ using NzbDrone.Common.Cache;
+ using NzbDrone.Common.EnsureThat;
+ using NzbDrone.Common.Extensions;
++using NzbDrone.Core.Blocklisting;
+ using NzbDrone.Core.DecisionEngine;
+ using NzbDrone.Core.Download;
+ using NzbDrone.Core.Exceptions;
+@@ -36,10 +37,13 @@
+         private readonly IDownloadService _downloadService;
+         private readonly IMovieService _movieService;
+         private readonly IHistoryService _historyService;
++        private readonly IBlocklistService _blocklistService;
+         private readonly Logger _logger;
+ 
+         private readonly ICached<RemoteMovie> _remoteMovieCache;
+ 
++        private static readonly object BlocklistLock = new object();
++
+         public ReleaseController(IFetchAndParseRss rssFetcherAndParser,
+                              ISearchForReleases releaseSearchService,
+                              IMakeDownloadDecision downloadDecisionMaker,
+@@ -47,6 +51,7 @@
+                              IDownloadService downloadService,
+                              IMovieService movieService,
+                              IHistoryService historyService,
++                             IBlocklistService blocklistService,
+                              ICacheManager cacheManager,
+                              IQualityProfileService qualityProfileService,
+                              Logger logger)
+@@ -59,6 +64,7 @@
+             _downloadService = downloadService;
+             _movieService = movieService;
+             _historyService = historyService;
++            _blocklistService = blocklistService;
+             _logger = logger;
+ 
+             PostValidator.RuleFor(s => s.IndexerId).ValidId();
+@@ -132,6 +138,50 @@
+             return TypedResults.Ok(release);
+         }
+ 
++        [HttpPost("blocklist")]
++        [Consumes("application/json")]
++        [Produces("application/json")]
++        public Ok<ReleaseResource> BlocklistRelease([FromBody] ReleaseResource release)
++        {
++            var cachedRelease = GetCachedReleaseForBlocklist(release);
++            var movie = _movieService.GetMovie(release.MovieId!.Value);
++            var remoteMovie = GetMatchedRemoteMovie(movie, cachedRelease);
++
++            lock (BlocklistLock)
++            {
++                if (!_blocklistService.BlocklistedItems(remoteMovie.Movie.Id, remoteMovie.Release).Any())
++                {
++                    _blocklistService.Block(remoteMovie, "Manually blocklisted from interactive search");
++                }
++            }
++
++            return TypedResults.Ok(ReevaluateRelease(movie, cachedRelease));
++        }
++
++        [HttpDelete("blocklist")]
++        [Consumes("application/json")]
++        [Produces("application/json")]
++        public Ok<ReleaseResource> RemoveReleaseFromBlocklist([FromBody] ReleaseResource release)
++        {
++            var cachedRelease = GetCachedReleaseForBlocklist(release);
++            var movie = _movieService.GetMovie(release.MovieId!.Value);
++            var remoteMovie = GetMatchedRemoteMovie(movie, cachedRelease);
++
++            lock (BlocklistLock)
++            {
++                var ids = _blocklistService.BlocklistedItems(remoteMovie.Movie.Id, remoteMovie.Release)
++                    .Select(b => b.Id)
++                    .ToList();
++
++                if (ids.Any())
++                {
++                    _blocklistService.Delete(ids);
++                }
++            }
++
++            return TypedResults.Ok(ReevaluateRelease(movie, cachedRelease));
++        }
++
+         [HttpGet]
+         [Produces("application/json")]
+         public async Task<Results<Ok<List<ReleaseResource>>, BadRequest>> GetReleases(int? movieId)
+@@ -177,6 +227,7 @@
+         protected override ReleaseResource MapDecision(DownloadDecision decision, int initialWeight)
+         {
+             var resource = base.MapDecision(decision, initialWeight);
++            resource.BlocklistIds = GetBlocklistIds(decision);
+             _remoteMovieCache.Set(GetCacheKey(resource), decision.RemoteMovie, TimeSpan.FromMinutes(30));
+ 
+             return resource;
+@@ -187,6 +238,68 @@
+             return string.Concat(resource.IndexerId, "_", resource.Guid);
+         }
+ 
++        private ReleaseInfo GetCachedReleaseForBlocklist(ReleaseResource release)
++        {
++            if (release == null)
++            {
++                throw new NzbDroneClientException(HttpStatusCode.BadRequest, "Release is required");
++            }
++
++            var errors = PostValidator.Validate(release).Errors;
++
++            if (errors.Any())
++            {
++                throw new ValidationException(errors);
++            }
++
++            var remoteMovie = _remoteMovieCache.Find(GetCacheKey(release));
++
++            if (remoteMovie == null)
++            {
++                _logger.Debug("Couldn't find requested release in cache, cache timeout probably expired.");
++
++                throw new NzbDroneClientException(HttpStatusCode.NotFound, "Couldn't find requested release in cache, try searching again");
++            }
++
++            if (!release.MovieId.HasValue)
++            {
++                throw new NzbDroneClientException(HttpStatusCode.BadRequest, "Movie ID of the interactive search is required");
++            }
++
++            return remoteMovie.Release;
++        }
++
++        private RemoteMovie GetMatchedRemoteMovie(Movie movie, ReleaseInfo release)
++        {
++            var remoteMovie = _releaseSearchService.InteractiveSearchDecision(movie, release).RemoteMovie;
++
++            if (remoteMovie.Movie == null)
++            {
++                throw new NzbDroneClientException(HttpStatusCode.BadRequest, "Release is not matched to a movie and can't be blocklisted");
++            }
++
++            return remoteMovie;
++        }
++
++        private List<int> GetBlocklistIds(DownloadDecision decision)
++        {
++            var remoteMovie = decision.RemoteMovie;
++
++            if (remoteMovie.Movie == null || decision.Rejections.All(r => r.Reason != DownloadRejectionReason.Blocklisted))
++            {
++                return new List<int>();
++            }
++
++            return _blocklistService.BlocklistedItems(remoteMovie.Movie.Id, remoteMovie.Release).Select(b => b.Id).ToList();
++        }
++
++        private ReleaseResource ReevaluateRelease(Movie movie, ReleaseInfo release)
++        {
++            var decision = _releaseSearchService.InteractiveSearchDecision(movie, release);
++
++            return MapDecision(decision, 0);
++        }
++
+         private List<ReleaseResource> MapDecisions(IEnumerable<DownloadDecision> decisions, List<MovieHistory> history)
+         {
+             var result = new List<ReleaseResource>();
+diff -ruN -x .git a/sources/src/Radarr.Api.V3/Indexers/ReleaseResource.cs b/sources/src/Radarr.Api.V3/Indexers/ReleaseResource.cs
+--- a/sources/src/Radarr.Api.V3/Indexers/ReleaseResource.cs	2026-12-20 10:36:05.023055037 +0000
++++ b/sources/src/Radarr.Api.V3/Indexers/ReleaseResource.cs	2026-12-20 11:47:32.406904068 +0000
+@@ -41,6 +41,7 @@
+         public int TmdbId { get; set; }
+         public int ImdbId { get; set; }
+         public IEnumerable<string> Rejections { get; set; }
++        public List<int> BlocklistIds { get; set; } = new();
+         public DateTime PublishDate { get; set; }
+         public string CommentUrl { get; set; }
+         public string DownloadUrl { get; set; }
