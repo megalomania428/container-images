@@ -1,16 +1,16 @@
-diff -ruN -x .git a/docker-radarr/Dockerfile b/docker-radarr/Dockerfile
---- a/docker-radarr/Dockerfile	2026-12-19 15:23:13.329749154 +0000
-+++ b/docker-radarr/Dockerfile	2026-12-19 15:23:13.577755084 +0000
+diff -ruN -x .git a/container/Dockerfile b/container/Dockerfile
+--- a/container/Dockerfile	2026-12-20 08:00:03.078505237 +0000
++++ b/container/Dockerfile	2026-12-20 08:25:56.095839103 +0000
 @@ -1,11 +1,107 @@
  # syntax=docker/dockerfile:1
  
-+# Radarr is built from the pinned sources in radarr/ next to this directory
-+FROM docker.io/library/node:24.24.0-alpine3.24 AS frontend-deps
++# Radarr is built from the patched working tree copied into sources/
++FROM mirror.gcr.io/node:24.24.0-alpine3.24 AS frontend-deps
 +WORKDIR /src
-+COPY radarr/package.json radarr/yarn.lock radarr/.yarnrc ./
++COPY sources/package.json sources/yarn.lock sources/.yarnrc ./
 +RUN yarn install --frozen-lockfile --network-timeout 120000 && yarn cache clean
-+COPY radarr/tsconfig.json ./
-+COPY radarr/frontend/ frontend/
++COPY sources/tsconfig.json ./
++COPY sources/frontend/ frontend/
 +
 +FROM frontend-deps AS frontend
 +RUN yarn run build --env production
@@ -25,8 +25,8 @@ diff -ruN -x .git a/docker-radarr/Dockerfile b/docker-radarr/Dockerfile
 +# hadolint ignore=DL3018
 +RUN apk add --no-cache bash
 +WORKDIR /src
-+COPY radarr/ ./
-+RUN ./build.sh --backend -f net10.0 -r linux-musl-x64
++COPY sources/ ./
++RUN NuGetAudit=false ./build.sh --backend -f net10.0 -r linux-musl-x64
 +
 +FROM backend AS builder
 +COPY --from=frontend /src/_output/UI/ _output/UI/
@@ -120,7 +120,7 @@ diff -ruN -x .git a/docker-radarr/Dockerfile b/docker-radarr/Dockerfile
  RUN \
    echo "**** install packages ****" && \
    apk add -U --upgrade --no-cache \
-@@ -24,26 +123,14 @@
+@@ -24,22 +123,10 @@
      sqlite-libs \
      xmlstarlet && \
    echo "**** install radarr ****" && \
@@ -143,8 +143,3 @@ diff -ruN -x .git a/docker-radarr/Dockerfile b/docker-radarr/Dockerfile
      /tmp/*
  
  # copy local files
--COPY root/ /
-+COPY docker-radarr/root/ /
- 
- # ports and volumes
- EXPOSE 7878
