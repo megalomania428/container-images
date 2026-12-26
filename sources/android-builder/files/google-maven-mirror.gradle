@@ -1,0 +1,108 @@
+// cspell:ignore getenv buildscript
+// Points the Google Maven repositories of the build at GOOGLE_MAVEN_MIRROR and keeps them
+// last in their repository list: a mirror answering 404 or 5xx for an artifact published
+// in another Maven or Ivy repository of the build does not stop the resolution, except
+// for dynamic versions, changing modules and flatDir modules (see README).
+// Without the variable the build is left untouched.
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def mirrorValue = System.getenv('GOOGLE_MAVEN_MIRROR')?.trim()
+if (mirrorValue) {
+  URI mirror
+  try {
+    mirror = new URI(mirrorValue)
+  } catch (URISyntaxException ignored) {
+    mirror = null
+  }
+  def mirrorScheme = mirror?.scheme?.toLowerCase()
+  def authority = mirror?.rawAuthority ?: ''
+  def credentialsEnd = authority.lastIndexOf('@')
+  def hostPort = authority.substring(credentialsEnd + 1)
+  // java.net.URI leaves a host name with _ undefined, Gradle accepts it.
+  def mirrorHost = mirror?.host ?: hostPort.replaceFirst(':[0-9]*$', '')
+  // An unencoded / ? or # in credentials moves them into the path, query or fragment.
+  // Gradle names a repository with its URL in errors, a token of the query would show.
+  if (!(mirrorScheme in ['http', 'https']) ||
+    !(mirror.host || mirrorHost ==~ /[A-Za-z0-9._-]+/) ||
+    mirror.rawPath?.contains('@') || mirror.rawQuery != null ||
+    mirror.rawFragment != null) {
+    // The value is not shown: any part of a value that is not a URL may be a secret.
+    throw new GradleException('GOOGLE_MAVEN_MIRROR must be an http or https URL with ' +
+      'a host, percent-encoded credentials and no query or fragment, ' +
+      'the value is not shown')
+  }
+  // Credentials of the URL go to the repository credentials, never into its URL: Gradle
+  // names a repository with its URL in errors.
+  String mirrorUser = null
+  String mirrorPassword = null
+  if (credentialsEnd >= 0) {
+    def decode = { String part ->
+      URLDecoder.decode(part.replace('+', '%2B'), 'UTF-8')
+    }
+    def userInfo = authority.substring(0, credentialsEnd).split(':', 2)
+    mirrorUser = decode(userInfo[0])
+    mirrorPassword = decode(userInfo.length > 1 ? userInfo[1] : '')
+  }
+  // Gradle supports only lowercase protocols.
+  def mirrorUrl = new URI("${mirrorScheme}://${hostPort}${mirror.rawPath ?: ''}")
+  // google() and the addresses of the same repository declared with maven { url }.
+  def isGoogleMaven = { URI url ->
+    def host = url?.host?.toLowerCase()
+    def path = url?.path ?: ''
+    host == 'maven.google.com' || (host == 'dl.google.com' &&
+      (path == '/dl/android/maven2' || path.startsWith('/dl/android/maven2/')))
+  }
+  // Each repository added to the list, of any type, moves the mirrored ones behind it.
+  // The same object is removed and added again, so its content filters stay as declared.
+  def useMirror = { RepositoryHandler repositories ->
+    def mirrored = Collections.newSetFromMap(new IdentityHashMap())
+    boolean moving = false
+    repositories.all { repository ->
+      if (moving) {
+        return
+      }
+      if (repository instanceof MavenArtifactRepository &&
+        isGoogleMaven(repository.url)) {
+        repository.url = mirrorUrl
+        if (mirrorUser != null) {
+          repository.credentials {
+            username = mirrorUser
+            password = mirrorPassword
+          }
+        }
+        if (mirrorScheme == 'http') {
+          repository.allowInsecureProtocol = true
+        }
+        mirrored.add(repository)
+      }
+      moving = true
+      try {
+        // A repository removed by the build, for example by clear(), stays removed.
+        mirrored.removeAll { google -> !repositories.any { it.is(google) } }
+        mirrored.toList().each { google ->
+          if (!repositories.isEmpty() && !repositories.last().is(google)) {
+            repositories.remove(google)
+            repositories.add(google)
+          }
+        }
+      } finally {
+        moving = false
+      }
+    }
+  }
+  gradle.beforeSettings { settings ->
+    useMirror(settings.buildscript.repositories)
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+  }
+  gradle.beforeProject { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+  }
+  if (gradle.parent == null) {
+    // Credentials of the URL stay out of the build log.
+    def shown = "${mirrorScheme}://${hostPort}${mirror.rawPath ?: ''}"
+    logger.lifecycle("GOOGLE_MAVEN_MIRROR: Google Maven repositories use ${shown}")
+  }
+}
