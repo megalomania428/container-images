@@ -1,6 +1,6 @@
 # kics-scan disable=555ab8f9-2001-455e-a077-f2d0f41e2fb9
 ---
-name: containers # zizmor: ignore[excessive-permissions]
+name: containers
 on:
   push:
     branches:
@@ -11,8 +11,9 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+permissions: {}
 jobs:
-  matrix: # zizmor: ignore[excessive-permissions]
+  matrix:
     name: define matrix
     runs-on: ubuntu-24.04
     outputs:
