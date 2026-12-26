@@ -1,8 +1,8 @@
 # Container images collection
 
+[![repo test](https://github.com/megalomania428/container-images/actions/workflows/repo-test.yaml/badge.svg)](https://github.com/megalomania428/container-images/actions/workflows/repo-test.yaml)
 [![containers](https://github.com/megalomania428/container-images/actions/workflows/containers.yaml/badge.svg)](https://github.com/megalomania428/container-images/actions/workflows/containers.yaml)
-[![AppImages](https://github.com/megalomania428/container-images/actions/workflows/appimages.yaml/badge.svg)](https://github.com/megalomania428/container-images/actions/workflows/appimages.yaml)
-
+[![app-images](https://github.com/megalomania428/container-images/actions/workflows/appimages.yaml/badge.svg)](https://github.com/megalomania428/container-images/actions/workflows/appimages.yaml)
 
 ## Before manual `./push.sh`
 
