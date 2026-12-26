@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore alvistack containernetworking graphroot netavark passt
 set -ueo pipefail
 apt-get update -y
 export DEBIAN_FRONTEND=noninteractive

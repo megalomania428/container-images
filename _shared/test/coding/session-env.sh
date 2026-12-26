@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # cspell:ignore conffile envfile MANAGERPID MANAGERPIDFDID readenv runuser
+# cspell:ignore journalctl libpam
 # Session environment hook checks of the coding image: outer.sh runs the fixture and
 # stable steps on the host and the others as root inside its disposable outer container.
 set -ueo pipefail

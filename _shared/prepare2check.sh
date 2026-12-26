@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore abrt addfail chesy
 set -uo pipefail
 return_code=0
 /usr/bin/env mkdir -vp "${HOME}/temp"

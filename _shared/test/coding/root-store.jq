@@ -1,3 +1,4 @@
+# cspell:ignore overlayfs
 .host.security.rootless == false
 and .host.serviceIsRemote == false
 and .host.cgroupManager == "systemd"

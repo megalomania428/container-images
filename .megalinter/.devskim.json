@@ -1,8 +1,9 @@
 {
   "Globs": [
     "**/.git/**",
-    "**/bin/**",
-    "**/sources/transmission-debian13/vars.sh",
+    "**/megalinter-reports/**",
+    "**/*_test.go",
+    "**/*.test.ts",
     "**/sources/transmission-debian13/files/settings.json"
   ]
 }

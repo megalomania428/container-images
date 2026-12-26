@@ -1,8 +1,12 @@
 # Opencode container with Podman support
 
+<!-- cspell:ignore quadlet -->
+
 ## Opencode Podman Quadlet
 
 `~/.config/containers/systemd/opencode-main.container`:
+
+<!-- markdownlint-disable MD013 -->
 
 ```ini
 [Unit]

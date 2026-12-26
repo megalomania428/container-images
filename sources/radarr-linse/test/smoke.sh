@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore radarr xmlstarlet
+# cspell:ignore radarr xmlstarlet cidfile
 # Smoke test of the radarr image: the entrypoint of the image starts Radarr with an empty
 # /config, and the API key is read and used only inside the container.
 set -ueo pipefail

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore abrt subshell sukhodoev
 set -ueo pipefail
 # Provides install_profile <dest> — clones the dotfiles repo into <dest>.
 # Source this file; do not execute it directly.

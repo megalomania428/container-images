@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore dmisu
 set -ueo pipefail
 # shellcheck disable=2034
 {

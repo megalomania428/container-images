@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # cspell:ignore totcount latexmk
+# cspell:ignore adjustbox cellspace enumitem etexcmds extsizes fontconfig fontspec
+# cspell:ignore freefont infwarerr koma lipsum ltxcmds luaotfload luatex mtxrun multirow
+# cspell:ignore nopageno numnameru numprint numspell oberdiek pdflscape pdfpages
+# cspell:ignore polyglossia sourcesanspro sourceserifpro supertabular texlua tlmgr xetex
 set -ueo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update

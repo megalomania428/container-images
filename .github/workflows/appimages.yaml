@@ -1,4 +1,5 @@
 # kics-scan disable=555ab8f9-2001-455e-a077-f2d0f41e2fb9
+# cspell:ignore ncipollo
 ---
 name: app-images
 on:
@@ -20,10 +21,11 @@ jobs:
     outputs:
       matrix: ${{ steps.define-matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: true
+          persist-credentials: false
       - name: define matrix
         id: define-matrix
         env:
@@ -34,7 +36,7 @@ jobs:
           echo "matrix=${APP_MATRIX}" >> "${GITHUB_OUTPUT}"
       - name: create release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@v1 # zizmor: ignore[superfluous-actions]
         with:
           allowUpdates: true
           name: AppImage [v${{ github.ref_name }}] binaries
@@ -52,15 +54,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
           submodules: recursive
+          persist-credentials: false
       - name: build ${{ matrix.tag }} AppImage
+        env:
+          MATRIX_TAG: ${{ matrix.tag }}
         run: |
           sudo ./podman.sh
-          _tag='${{ matrix.tag }}'
+          _tag="${MATRIX_TAG}"
           APPIMAGE_TARGET="${_tag}" MANUAL_IMAGES_DIRS="${_tag}/" _shared/_all/build.sh
           TAG="${_tag}" _shared/_all/appimage.sh
       - name: make draft and upload AppImage
@@ -68,7 +73,7 @@ jobs:
           github.event_name == 'pull_request' || (
             (github.event_name == 'push')
           ) && github.ref == 'refs/heads/master'
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@v1 # zizmor: ignore[superfluous-actions]
         with:
           name: >
             branch [${{
@@ -84,7 +89,7 @@ jobs:
             }}] of AppImage binaries from recent commit by GitHub actions
       - name: make release and upload AppImage
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@v1 # zizmor: ignore[superfluous-actions]
         with:
           allowUpdates: true
           artifacts: "appimage-output/*.AppImage"

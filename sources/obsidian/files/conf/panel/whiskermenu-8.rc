@@ -1,3 +1,5 @@
+# editorconfig-checker-disable-file
+# cspell:ignore lockscreen logoutuser lxterminal menueditor menulibre switchuser xflock
 favorites=exo-terminal-emulator.desktop,exo-file-manager.desktop,exo-mail-reader.desktop,exo-web-browser.desktop
 recent=firefox-esr.desktop,chromium.desktop,exo-file-manager.desktop,mate-terminal.desktop,exo-terminal-emulator.desktop,lxterminal.desktop
 button-title=Start\ 

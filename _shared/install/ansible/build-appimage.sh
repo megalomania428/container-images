@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore manylinux libcst
+# cspell:ignore manylinux libcst appdir appimagetool apprun pkgs sitecustomize sshconfig
 set -euo pipefail
 # Builds AppImage for ansible-NN or mkosi-NN tags.
 # Runs inside the builder stage of the ansible image built with APPIMAGE_TARGET.

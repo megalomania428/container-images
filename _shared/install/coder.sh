@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 # cspell:ignore atopacct conffile envfile oneshot postinst readenv
+# cspell:ignore additionalimagestores arping bsdextrautils catatonit cgroupfs cgroupns
+# cspell:ignore crun debootstrap dmisu dnsutils gdisk graphroot groff grpcurl iftop iotop
+# cspell:ignore ipcns libcap libpam lshw lzop moreutils mountopt mysqltuner netavark
+# cspell:ignore netcat netns nftables nmon overlayfs pidns pixz psmisc reptyr rootok
+# cspell:ignore runroot setcap squashfuse subgid subuid userdel userns utsns whois
+# cspell:ignore xfsprogs zstd
 set -ueo pipefail
 # podman
 /files/shared/podman.sh

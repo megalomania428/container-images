@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore gpath nullglob reflog toplevel wtdir
+# cspell:ignore gpath nullglob reflog toplevel wtdir dmisu appimage
 set -ueo pipefail
 # shellcheck disable=2034
 PYENV_VERSION_PYTHON="${BUILD_PYENV_VERSION_PYTHON:-3.11.17}"

@@ -1,6 +1,6 @@
 # kics-scan disable=555ab8f9-2001-455e-a077-f2d0f41e2fb9
 ---
-name: containers
+name: containers # zizmor: ignore[excessive-permissions]
 on:
   push:
     branches:
@@ -12,16 +12,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  matrix:
+  matrix: # zizmor: ignore[excessive-permissions]
     name: define matrix
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: true
+          persist-credentials: false
       - name: define matrix
         id: matrix
         env:
@@ -49,68 +50,29 @@ jobs:
         github.event.pull_request.user.login != 'dependabot[bot]' && 'dev' || 'skip' }}"
     steps:
       - name: checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
           submodules: recursive
+          persist-credentials: false
       - name: build and test images
+        env:
+          MATRIX_TAG: ${{ matrix.tag }}
         run: |
           sudo ./podman.sh
-          MANUAL_IMAGES_DIRS='${{ matrix.tag }}/' _shared/_all/build.sh
+          MANUAL_IMAGES_DIRS="${MATRIX_TAG}/" _shared/_all/build.sh
       - name: push images
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MATRIX_TAG: ${{ matrix.tag }}
+          MATRIX_KIND: ${{ matrix.kind }}
         run: |
-          if [[ '${{ matrix.kind }}' == 'img' ]]; then
+          if [[ "${MATRIX_KIND}" == 'img' ]]; then
             echo 'logging in to ghcr for container package'
             printf '%s' "${NODE_AUTH_TOKEN}" |
-              podman login ghcr.io --username '${{ github.actor }}' --password-stdin
+              podman login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
           else
             echo 'skipping ghcr login for npm package'
           fi
-          MANUAL_IMAGES_DIRS='${{ matrix.tag }}/' _shared/_all/push.sh
-  matrix-tests:
-    name: matrix tests
-    timeout-minutes: 5
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - name: run define-matrix tests
-        run: _shared/test/jobs/github-matrix.sh
-      - name: run checkout_upstream tests
-        run: _shared/test/jobs/checkout-upstream.sh
-      - name: run coding helper tests
-        run: |
-          _shared/test/coding/seccomp.sh
-          _shared/test/coding/metadata.sh
-  MegaLinter:
-    name: MegaLinter
-    timeout-minutes: 11
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          submodules: true
-      - name: MegaLinter
-        uses: oxsecurity/megalinter@v9
-        env:
-          VALIDATE_ALL_CODEBASE: true
-  all-green:
-    name: all green
-    timeout-minutes: 3
-    runs-on: ubuntu-24.04
-    needs:
-      - matrix
-      - containers
-      - matrix-tests
-      - MegaLinter
-    if: ${{ always() && github.event_name == 'pull_request' }}
-    steps:
-      - name: Check dependencies
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success" or
-            (.key == "containers" and .value.result == "skipped"))'
+          MANUAL_IMAGES_DIRS="${MATRIX_TAG}/" _shared/_all/push.sh

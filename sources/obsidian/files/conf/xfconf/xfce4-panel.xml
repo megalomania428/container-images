@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- cspell:ignore autohide clipit configver lxmusic networkmanager pulseaudio systray -->
+<!-- cspell:ignore wicd xpra -->
 
 <channel name="xfce4-panel" version="1.0">
   <property name="configver" type="int" value="2"/>

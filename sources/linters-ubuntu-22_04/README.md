@@ -1,5 +1,7 @@
 # Image of Linters on Ubuntu 22.04 LTS
 
+<!-- cspell:ignore usermod -->
+
 ## Prepare
 
 ```bash

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore: sysv
+# cspell:ignore: sysv tmpfs zstd
 # Runtime stage: configure apt, install packages, apply systemd tweaks.
 set -ueo pipefail
 export DEBIAN_FRONTEND=noninteractive

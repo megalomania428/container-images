@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore llvmjit bitcode
+# cspell:ignore llvmjit bitcode trixie
 set -ueo pipefail
 # shellcheck disable=2034
 {

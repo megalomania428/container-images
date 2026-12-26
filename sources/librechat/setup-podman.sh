@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # cspell:ignore catatonit
+# cspell:ignore additionalimagestores cgroupfs cgroupns crun graphroot ipcns libcap
+# cspell:ignore mountopt netavark netns overlayfs passt runroot setcap slirp subgid subuid
+# cspell:ignore toolbelt userns utsns
 set -ueo pipefail
 # Installs and configures rootless podman for the "node" user (uid 1000),
 # mirroring sources/vibeco-ubuntu-24_04 but without the sysadmin toolbelt.

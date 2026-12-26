@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore machinectl moreutils networkd nftables nspawn regi
 set -euo pipefail
 : "${REGI:="ghcr.io/megalomania428"}"
 : "${NSPAWN:="${REGI}/victim-ubuntu-22_04:latest"}"

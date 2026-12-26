@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore ansbl rootok
 set -ueo pipefail
 mv -vf /files/sudoers /etc/sudoers
 chmod 400 /etc/sudoers

@@ -1,4 +1,5 @@
 # sudoers light
+# cspell:ignore nopasswd
 Defaults env_reset
 root ALL=(ALL:ALL) NOPASSWD: ALL
 %root ALL=(ALL:ALL) NOPASSWD: ALL

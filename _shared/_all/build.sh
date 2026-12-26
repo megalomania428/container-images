@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore appimage
 set -ueo pipefail
 # shellcheck disable=1091
 MY_BIN="$(readlink -f "$0")"

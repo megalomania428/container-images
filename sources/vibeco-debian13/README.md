@@ -1,5 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 <!-- cspell:ignore Ansible conffile envfile inode readenv runuser unsets -->
+<!-- cspell:ignore catatonit crun graphroot ipcns journalctl libpam netavark overlayfs -->
+<!-- cspell:ignore quadlet runroot sessiond subgid subuid sysv vibecoding -->
 # Vibe coding container with systemd and rootless Podman
 
 The Quadlet runs systemd as PID 1 and UID 0 inside the container. Coding commands run as `coder` (UID 1000), whose nested Podman uses its own engine, storage and user namespaces. No host Podman socket, outer `CAP_SYS_ADMIN` or outer `CAP_NET_ADMIN` is required. The init wrapper forwards the container journal to stdout for `podman logs` and the host Quadlet journal.

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore cgroupfs overlayfs
 set -ueo pipefail
 filter="$(dirname -- "${BASH_SOURCE[0]}")/store.jq"
 work="$(mktemp -d /tmp/coding-metadata.XXXXXX)"

@@ -4,7 +4,7 @@
 # cspell:ignore fastfetch awf nopasswd sudoers passwordless whiskermenu notifyd libxfce
 # cspell:ignore xkb libxklavier xdg initialized clipman rgba xsettings redmochi hintstyle
 # cspell:ignore hintslight xfconfd dconf ccd mateconf pastel greymond gawk gdir gname
-# cspell:ignore Metatheme tdir themerc tname vaio sysv startxfce
+# cspell:ignore Metatheme tdir themerc tname vaio sysv startxfce libdbus perchannel xueo
 set -xueo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update

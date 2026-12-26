@@ -1,0 +1,10 @@
+---
+EXTENDS: .megalinter-action.yml
+CONFIG_PROPERTIES_TO_APPEND:
+  - DISABLE_LINTERS
+DISABLE_LINTERS:
+  - REPOSITORY_OSV_SCANNER
+SPELL_LYCHEE_CONFIG_FILE: ".lychee.toml"
+# proselint has no inline suppressions.
+SPELL_PROSELINT_FILTER_REGEX_EXCLUDE: "^\\.github\\/copilot-instructions\\.md$|\
+  ^AGENTS\\.md$|^sources\\/vibeco-debian13\\/README\\.md$"

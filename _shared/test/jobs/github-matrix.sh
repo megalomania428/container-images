@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore gpgsign noprofile norc NOSYSTEM
+# cspell:ignore gpgsign noprofile norc NOSYSTEM abrt
 # Tests for the image selection behind the define-matrix jobs of containers.yaml and
 # appimages.yaml: _shared/_all/matrix.sh with vars.sh and lib.sh. Every scenario runs
 # the real scripts copied into a synthetic tree in a clean bash started by env -i, so

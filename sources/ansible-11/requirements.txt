@@ -3,6 +3,7 @@
 # psutil==6.1.1 python-dateutil==2.9.0.post0 bcrypt==4.2.1 passlib==1.7.4 \
 # netaddr==1.3.0 yamllint==1.35.1 ansible-lint==25.1.1 podman==5.5.0 \
 # molecule-podman==2.0.3 lz4 zstd lzip pytest mutmut
+# cspell:ignore mutmut pytokens zstd
 ansible-compat==25.1.1
 ansible-core==2.18.18
 ansible-lint==25.1.1
@@ -72,7 +73,7 @@ textual==8.2.8
 tomli==2.2.1
 typing_extensions==4.12.2
 urllib3==2.8.0
-wcmatch==11.2
+wcmatch==13.0.0
 yamllint==1.35.1
 yapf==0.40.2
 zipp==3.21.0

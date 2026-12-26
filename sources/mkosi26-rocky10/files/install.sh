@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cspell:ignore makecache allowerasing tsflags nodocs findutils versionlock libexec
-# cspell:ignore hawkey
+# cspell:ignore hawkey dosfstools fsprogs gdisk repart xfsprogs zstd
 set -ueo pipefail
 dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm
 dnf -y install dnf-plugins-core

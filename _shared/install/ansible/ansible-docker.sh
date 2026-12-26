@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore ansbl contengi subgid subuid
 set -ueo pipefail
 : "${CONTENGI:="docker"}"
 : "${ANSIBLE_PATH:="."}"

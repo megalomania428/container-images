@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore addfail promtool
 set -uo pipefail
 tmp_dir=''
 orig_dir="${tmp_dir}/orig"

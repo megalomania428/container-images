@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore getaddrinfo urlopen
+# cspell:ignore getaddrinfo urlopen capsh catatonit overlayfs runroot subgid subuid
 # shellcheck disable=SC2016,SC2317
 set -ueo pipefail
 unset CONTAINER_HOST CONTAINER_CONNECTION

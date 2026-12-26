@@ -1,0 +1,10 @@
+{
+  "reporters": ["html", "markdown"],
+  "ignore": [
+    "**/*_test.go",
+    "**/*.test.ts",
+    "megalinter/**",
+    ".megalinter/**",
+    "review-pi_dev/main.md"
+  ]
+}

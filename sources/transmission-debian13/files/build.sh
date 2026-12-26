@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cspell:ignore buildpackage devscripts fakeroot msmtp msmtpq
-# cspell:ignore DEBFULLNAME DEBEMAIL newversion
+# cspell:ignore DEBFULLNAME DEBEMAIL newversion trixie
 # Builder stage: build patched transmission and msmtp packages.
 set -ueo pipefail
 export DEBIAN_FRONTEND=noninteractive

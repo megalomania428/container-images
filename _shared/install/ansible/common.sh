@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# cspell:ignore appdir debootstrap dosfstools fdisk fsprogs libbz libdl libm libreadline
+# cspell:ignore librt pkgs wininst xfsprogs zstd
 
 cleanup_python_packages() {
   local python_root="$1"

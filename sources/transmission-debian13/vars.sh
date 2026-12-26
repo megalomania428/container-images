@@ -12,18 +12,21 @@ if [[ -z "${PUSHING:-}" ]]; then
   _upstream="sources/${TAG}/_shared/upstream"
   _downloads="sources/${TAG}/_shared/downloads"
   # Commit of the upstream tag 4.1.4, a moved tag fails the build
-  _tr_commit='a6d907d9ea2313143af714d7830feb6c1b60b84c'
+  _tr_commit='a6d907d9ea2313143af714d7830feb6c1b60b84c' # DevSkim: ignore DS173237
   # Debian packaging donor transmission 4.1.0~beta2+dfsg-3+deb13u2, the .dsc is signed
   # by B6E62F3D12AC38495C0DA90510C293B6C37C4E36 (checked once with debian-keyring)
   _tr_pool="${_snap}/20260904T145907Z/pool/main/t/transmission"
   _tr_deb_url="${_tr_pool}/transmission_4.1.0~beta2%2Bdfsg-3%2Bdeb13u2.debian.tar.xz"
-  _tr_deb_sha='4358756595f9920a4588c53f11d3100801a1ae911e22eda9cf3590a10616e9af'
+  _tr_deb_sha="435\
+8756595f9920a4588c53f11d3100801a1ae911e22eda9cf3590a10616e9af" # DevSkim: ignore DS173237
   # msmtp 1.8.28-3, the .dsc is signed by 4D0D537E8C37BC99DFF10B874B077723929D42C3
   # (checked once with debian-keyring)
   _ms_orig_url="${_snap}/20250118T085913Z/pool/main/m/msmtp/msmtp_1.8.28.orig.tar.xz"
-  _ms_orig_sha='3a57f155f54e4860f7dd42138d9bea1af615b99dfab5ab4cd728fc8c09a647a4'
+  _ms_orig_sha="3a5\
+7f155f54e4860f7dd42138d9bea1af615b99dfab5ab4cd728fc8c09a647a4" # DevSkim: ignore DS173237
   _ms_deb_url="${_snap}/20250417T023536Z/pool/main/m/msmtp/msmtp_1.8.28-3.debian.tar.xz"
-  _ms_deb_sha='4e5d1d60da59e1cf129c1417e9ede302def7d45acde3d4688e818f6f1a489abd'
+  _ms_deb_sha="4e5\
+d1d60da59e1cf129c1417e9ede302def7d45acde3d4688e818f6f1a489abd" # DevSkim: ignore DS173237
   # Usage: _fetch_verified <url> <sha256> <file>
   # Cache only a verified download, any checksum mismatch fails the build.
   _fetch_verified() {

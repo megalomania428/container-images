@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore netavark passt trixie
 set -ueo pipefail
 deb_link='http://deb.debian.org' # DevSkim: ignore DS137138
 cat <<EOD >/etc/apt/sources.list.d/debian.sources

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore subshell
 _validate_version_suffix() {
   local _suffix="$1"
   if [[ ! "${_suffix}" =~ ^[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*$ ]]; then

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cspell:ignore fusermount PGPORT PGDATA initdb runuser pgai llvmjit trgm bitcode psql
-# cspell:ignore urandom regextype multibyte
+# cspell:ignore urandom regextype multibyte journalctl tmpfs
 #
 # APPIMAGE_TEST of the postgres recipe, run by _shared/_all/appimage.sh from the
 # repository root. Starts the server of APPIMAGE_FILE by postgresql-appimage@.service

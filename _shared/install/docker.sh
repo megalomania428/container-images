@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore buildx networkd overlayfs zstd
 set -ueo pipefail
 # shellcheck disable=1091
 source /etc/os-release

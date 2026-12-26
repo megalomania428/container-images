@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore debootstrap dosfstools fdisk fsprogs gdisk pixz repart xfsprogs zstd
 set -ueo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update

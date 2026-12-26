@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore setns slurpfile
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
 helper="$root/_shared/install/coding-seccomp.sh"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cspell:ignore initdb PGDATA fusermount psql pipefail errexit setpriv reuid regid
-# cspell:ignore shopt EUID readlink mapfile
+# cspell:ignore shopt EUID readlink mapfile esac
 #
 # Host launcher of postgresql-appimage@.service, run as postgres or root.
 # Usage: postgresql-appimage <instance> init

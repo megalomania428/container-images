@@ -1,11 +1,15 @@
 # Opencode container with Podman support
 
+<!-- cspell:ignore quadlet -->
+
 Same base as `vibeco-debian13`, plus the `opencode` binary baked into
 `/usr/local/bin/opencode` via a patch applied to the staged `coder.sh`.
 
 ## Opencode Podman Quadlet
 
 `~/.config/containers/systemd/opencode-main.container`:
+
+<!-- markdownlint-disable MD013 -->
 
 ```ini
 [Unit]

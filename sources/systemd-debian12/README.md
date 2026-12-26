@@ -1,5 +1,7 @@
 # Image of Debian 12 (bookworm) with systemd entry
 
+<!-- cspell:ignore tmpfs -->
+
 Runs stock systemd 252 as PID 1 in a rootless podman container without any extra flags,
 capabilities, or host modifications.
 

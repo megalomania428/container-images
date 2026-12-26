@@ -14,9 +14,13 @@ podman login --username json_key --password-stdin ghcr.io
 
 - clone me:
 
+  <!-- markdownlint-disable MD013 -->
+
   ```bash
   git clone --recursive git@github.com:megalomania428/container-images && cd container-images
   ```
+
+  <!-- markdownlint-enable MD013 -->
 
 - build some container image(s):
 

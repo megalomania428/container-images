@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore sysusers psql RUNPATH pipefail readlink
+# cspell:ignore sysusers psql RUNPATH pipefail readlink esac
 #
 # Entry point of the PostgreSQL AppImage, also run directly from an extracted copy.
 set -ueo pipefail

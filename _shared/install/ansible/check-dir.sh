@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore ansiblentry
 set -ueo pipefail
 : "${DIR2CHECK:="."}"
 : "${PATH2CONT:="/data"}"

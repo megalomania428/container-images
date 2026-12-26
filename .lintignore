@@ -1,0 +1,16 @@
+# Mass findings of the linters job, postponed to a separate task.
+*.patch
+/sources/obsidian/files/conf/chicago95-rainy-day/gtk-3.0/gtk.css
+/sources/obsidian/files/conf/chicago95-rainy-day/xfwm4/themerc
+/sources/obsidian/files/conf/panel/eyes-2.rc
+/sources/obsidian/files/conf/panel/whiskermenu-8.rc
+/AGENTS.md
+/README.md
+/sources/obsidian/README.md
+/sources/omniroute/README.md
+/sources/postgres17-debian13/README.md
+/sources/radarr-linse/README.md
+/sources/rsshub/README.md
+/sources/snoopy-jae/README.md
+/sources/transmission-debian13/README.md
+/sources/vibeco-debian13/README.md

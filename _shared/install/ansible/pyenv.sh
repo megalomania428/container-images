@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore libncurses
+# cspell:ignore libncurses libbz libncursesw libreadline patchelf
 set -ueo pipefail
 export PATH="$PYENV_ROOT/bin:$PATH"
 export DEBIAN_FRONTEND='noninteractive'

@@ -1,3 +1,4 @@
+# editorconfig-checker-disable-file
 [org/mate/terminal/profiles/default]
 visible-name='Default'
 allow-bold=true

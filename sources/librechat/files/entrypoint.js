@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // cspell:ignore convo Convo convos Convos meili Meili MEILI
+/* eslint-disable space-before-function-paren, comma-dangle, no-undef, no-unused-vars */
 'use strict'
 
 const fs = require('fs')

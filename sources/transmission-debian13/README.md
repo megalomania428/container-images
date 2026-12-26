@@ -1,4 +1,5 @@
 <!-- cspell:ignore journalctl msmtp msmtpq msmtprc transmail starttls certcheck -->
+<!-- cspell:ignore cidfile quadlet trixie -->
 <!-- markdownlint-disable MD013 -->
 # Transmission 4.1.4 on Debian 13
 

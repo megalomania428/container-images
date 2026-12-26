@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore promtool
 set -ueo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update

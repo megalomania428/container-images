@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cspell:ignore commondir gitfile gpgsign mktree noprofile norc NOSYSTEM reflog
-# cspell:ignore reflogs toplevel
+# cspell:ignore reflogs toplevel abrt
 # Tests for checkout_upstream of _shared/vars.sh. Every case runs the real function in
 # a clean bash started by env -i inside a synthetic project repository, with a local
 # origin instead of the network, and checks both the upstream directory and that the

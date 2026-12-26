@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore fgrep appimage
 set -ueo pipefail
 : "${TARGET_REGISTRY:=ghcr.io/megalomania428}"
 : "${NPM_REGISTRY:=https://npm.pkg.github.com}"

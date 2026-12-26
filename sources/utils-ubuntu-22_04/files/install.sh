@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# cspell:ignore arping bsdextrautils dmisu dnsutils gdisk groff grpcurl iftop iotop libcap
+# cspell:ignore lshw lzop mongocli moreutils mysqltuner netcat nftables nmon overlayfs
+# cspell:ignore pixz postgresqltuner psmisc reptyr rootok squashfuse unixodbc whois zstd
 set -ueo pipefail
 
 # generic packages

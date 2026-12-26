@@ -1,0 +1,109 @@
+# kics-scan disable=555ab8f9-2001-455e-a077-f2d0f41e2fb9
+# cspell:ignore dependabot
+---
+name: repo test
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  schedule:
+    - cron: "11 11 * * 1"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  tests:
+    name: tests
+    # jscpd:ignore-start
+    if: github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    # jscpd:ignore-end
+    steps:
+      # jscpd:ignore-start
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      # jscpd:ignore-end
+      - name: run define-matrix tests
+        run: _shared/test/jobs/github-matrix.sh
+      - name: run checkout_upstream tests
+        run: _shared/test/jobs/checkout-upstream.sh
+      - name: run coding helper tests
+        run: |
+          _shared/test/coding/seccomp.sh
+          _shared/test/coding/metadata.sh
+  linters:
+    name: linters
+    # jscpd:ignore-start
+    if: github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
+    permissions:
+      contents: read
+    timeout-minutes: 11
+    runs-on: ubuntu-24.04
+    # jscpd:ignore-end
+    steps:
+      # jscpd:ignore-start
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      # jscpd:ignore-end
+      - name: lint the repo
+        env:
+          USE_LINTIGNORE: true
+        shell: bash
+        run: |
+          sources/linters-ubuntu-22_04/check-dir.sh
+          _shared/install/ansible/check-dir.sh
+  MegaLinter:
+    name: MegaLinter
+    # jscpd:ignore-start
+    if: github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
+    permissions:
+      contents: read
+    timeout-minutes: 11
+    runs-on: ubuntu-24.04
+    # jscpd:ignore-end
+    steps:
+      # jscpd:ignore-start
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      # jscpd:ignore-end
+      - name: Run MegaLinter
+        uses: megalomania428/github-actions/megalinter@master
+  all-green:
+    name: all green
+    # jscpd:ignore-start
+    if: always() && github.event_name == 'pull_request' &&
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    # jscpd:ignore-end
+    needs:
+      - tests
+      - linters
+      - MegaLinter
+    steps:
+      - name: Check dependencies
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")'

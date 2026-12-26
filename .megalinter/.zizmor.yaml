@@ -1,0 +1,10 @@
+---
+rules:
+  unpinned-uses:
+    ignore:
+      - repo-test.yaml
+      - review-pi_dev.yaml
+      - ai-opeview.yaml
+      - ai-review.yaml
+      - appimages.yaml
+      - containers.yaml

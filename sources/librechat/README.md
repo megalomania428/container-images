@@ -1,5 +1,7 @@
 # LibreChat container with Podman support
 
+<!-- cspell:ignore cidfile eduard netns quadlet slirp subuid trixie -->
+
 Rebased onto `node:24-trixie-slim` (Debian) to run a rootless podman runtime inside the container, enabling stdio MCP servers that spawn their own containers (e.g. `eduard256/ozon-mcp-server`, which needs a headless Chromium).
 
 The `ozon` MCP server in `files/librechat.local.yaml` runs `podman run -i --rm --init --shm-size=1g ghcr.io/megalomania428/mcp-ozon:latest`. For that to work the outer LibreChat container must start with enough privileges and a UID mapping that lines up with `/etc/subuid` configured by `setup-podman.sh`.

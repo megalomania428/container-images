@@ -1,5 +1,7 @@
 # Image of Ansible 9.9.0 on Ubuntu 22.04 LTS
 
+<!-- cspell:ignore nftables usermod -->
+
 ## Prepare
 
 ```bash

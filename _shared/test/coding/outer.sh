@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016
-# cspell:ignore readenv truename
+# cspell:ignore readenv truename crun journalctl libpam subgid subgids subuid subuids sysv
 set -ueo pipefail
 [[ $# -eq 1 ]] || {
   echo "usage: $0 IMAGE" >&2

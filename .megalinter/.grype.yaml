@@ -1,0 +1,65 @@
+---
+# cspell:ignore ffrm jpvw jpxc pvpg qvqv vmjf wmch
+# The ignore list of the MegaLinter template plus the pinned Ansible releases of the
+# ansible-NN images. Its fail-on-severity is left out: high findings in seven images
+# are a separate task.
+ignore:
+  # Disputed CVE, ignored by the MegaLinter template.
+  - vulnerability: CVE-2018-20225
+  # Releases pinned on purpose by sources/ansible-06, -07 and -08.
+  - vulnerability: GHSA-cpx3-93w7-457x
+    package:
+      name: ansible
+      version: 6.7.0
+  - vulnerability: GHSA-jpvw-p8pr-9g2x
+    package:
+      name: ansible
+      version: 6.7.0
+  - vulnerability: GHSA-jpvw-p8pr-9g2x
+    package:
+      name: ansible
+      version: 7.7.0
+  - vulnerability: GHSA-jpxc-vmjf-9fcj
+    package:
+      name: ansible-core
+      version: 2.13.13
+  - vulnerability: GHSA-jpxc-vmjf-9fcj
+    package:
+      name: ansible-core
+      version: 2.14.18
+  - vulnerability: GHSA-jpxc-vmjf-9fcj
+    package:
+      name: ansible-core
+      version: 2.15.13
+  - vulnerability: GHSA-ww3m-ffrm-qvqv
+    package:
+      name: ansible-core
+      version: 2.13.13
+  - vulnerability: GHSA-ww3m-ffrm-qvqv
+    package:
+      name: ansible-core
+      version: 2.14.18
+  - vulnerability: GHSA-h24r-m9qc-pvpg
+    package:
+      name: ansible-core
+      version: 2.13.13
+  - vulnerability: GHSA-7j69-qfc3-2fq9
+    package:
+      name: ansible-core
+      version: 2.13.13
+  - vulnerability: GHSA-32p4-gm2c-wmch
+    package:
+      name: ansible-core
+      version: 2.13.13
+  - vulnerability: GHSA-99w6-3xph-cx78
+    package:
+      name: ansible-core
+      version: 2.13.13
+  - vulnerability: GHSA-99w6-3xph-cx78
+    package:
+      name: ansible-core
+      version: 2.14.18
+  - vulnerability: GHSA-99w6-3xph-cx78
+    package:
+      name: ansible-core
+      version: 2.15.13

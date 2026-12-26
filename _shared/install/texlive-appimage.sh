@@ -2,6 +2,8 @@
 # cspell:ignore kpathsea TEXMFROOT SELFAUTOPARENT TEXMFCNF TEXMFSYSVAR
 # cspell:ignore TEXMFSYSCONFIG updmap TEXMFVAR TEXMFCONFIG mktexfmt fmtutil
 # cspell:ignore TEXMFHOME OSFONTDIR opentype cachedir
+# cspell:ignore appdir appimagetool apprun fontconfig freefont luaotfload polyglossia
+# cspell:ignore texmf
 set -euo pipefail
 # Builds AppImage for texlive-* tags.
 # Runs inside the texlive-myminimal container (or any derivative).

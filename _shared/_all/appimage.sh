@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# cspell:ignore appimage myminimal texlive
 set -euo pipefail
 # Builds AppImage for TAG in a podman container.
 # Usage: TAG=ansible-11 ./_shared/_all/appimage.sh

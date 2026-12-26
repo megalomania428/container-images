@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cspell:ignore patchelf bitcode llvmjit RUNPATH SONAME psql sysusers
+# cspell:ignore patchelf bitcode llvmjit RUNPATH SONAME psql sysusers appdir appimagetool
 #
 # Builds the PostgreSQL AppImage inside the image of _shared/install/postgres/Dockerfile.
 # Usage: TAG=postgres17-debian13 IMAGE_VER=000 build-appimage.sh
