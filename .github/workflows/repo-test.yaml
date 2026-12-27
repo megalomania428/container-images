@@ -22,7 +22,7 @@ jobs:
       github.event.pull_request.user.login != 'dependabot[bot]')
     permissions:
       contents: read
-    timeout-minutes: 5
+    timeout-minutes: 10
     runs-on: ubuntu-24.04
     # jscpd:ignore-end
     steps:
@@ -33,6 +33,20 @@ jobs:
           submodules: recursive
           persist-credentials: false
       # jscpd:ignore-end
+      - name: setup go
+        uses: actions/setup-go@v7
+        with:
+          cache: false
+          check-latest: false
+          go-version-file: golang/go.mod
+      - name: go test
+        run: |
+          go -C golang mod verify
+          go -C golang build ./...
+          go -C golang vet ./...
+          go -C golang test -race -count=1 -timeout=300s ./...
+      - name: gantry check
+        run: go -C golang run ./cmd/gantry check
       - name: run define-matrix tests
         run: _shared/test/jobs/github-matrix.sh
       - name: run checkout_upstream tests
