@@ -29,6 +29,7 @@ var commands = map[string]command{
 	"build":  {runBuild, "build images or a pre-test stage"},
 	"check":  {runCheck, "validate every sources/*/build.yaml"},
 	"matrix": {runMatrix, "choose the sources and write the matrices of their jobs"},
+	"test":   {runTest, "run one test job from a recipe"},
 
 	"push":           {runPush, "publish the images of selected sources"},
 	"appimage":       {runAppImage, "build and publish an AppImage"},
