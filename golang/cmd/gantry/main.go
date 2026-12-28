@@ -26,7 +26,8 @@ type command struct {
 
 // commands registers every command with one line.
 var commands = map[string]command{
-	"check": {runCheck, "validate every sources/*/build.yaml"},
+	"check":  {runCheck, "validate every sources/*/build.yaml"},
+	"matrix": {runMatrix, "choose the sources and write the matrices of their jobs"},
 }
 
 func usage() string {
