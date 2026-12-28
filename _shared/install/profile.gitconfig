@@ -1,0 +1,16 @@
+[core]
+  repositoryformatversion = 0
+  filemode = true
+  bare = false
+  logallrefupdates = true
+[remote "origin"]
+  url = git@github.com:raven428/profile.git
+  fetch = +refs/heads/*:refs/remotes/origin/*
+[branch "master"]
+  remote = origin
+  merge = refs/heads/master
+[log]
+  showSignature = false
+[user]
+  name = Dmitry Sukhodoev
+  email = raven428@gmail.com

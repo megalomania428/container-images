@@ -1,0 +1,6 @@
+---
+version: "001"
+assets:
+  - "podman.sh:_shared/podman.sh"
+context: _shared
+file: Dockerfile

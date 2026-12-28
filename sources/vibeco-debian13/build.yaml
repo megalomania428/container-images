@@ -1,0 +1,24 @@
+---
+version: "005"
+assets:
+  - "_shared/install/systemd-docker/:_shared/install/systemd-docker"
+  - "_shared/install/coder.sh:_shared/install/coder.sh"
+  - "_shared/install/coding-seccomp.sh:_shared/install/coding-seccomp.sh"
+  - "_shared/test/coding/:_shared/test/coding"
+  - "_shared/install/profile.sh:_shared/install/profile.sh"
+  - "_shared/install/debian/13/podman.sh:_shared/podman.sh"
+  - "_shared/sudoers:_shared/sudoers"
+profile:
+  ref: master
+  git_config: _shared/install/profile.gitconfig
+tests:
+  post:
+    steps:
+      - |
+        export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+        bus="unix:path=${XDG_RUNTIME_DIR}/bus"
+        export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-${bus}}"
+        if [[ ${GITHUB_ACTIONS:-} == 'true' ]]; then
+          bash _shared/test/coding/ci-host.sh
+        fi
+        bash sources/vibeco-debian13/test/pull-never.sh

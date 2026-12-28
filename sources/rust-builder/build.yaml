@@ -1,0 +1,8 @@
+---
+version: "001"
+tests:
+  post:
+    steps:
+      - >-
+        podman run --rm -i --pull=never --network=none
+        "${GANTRY_IMAGE}" bash -s <"${GANTRY_SOURCE_DIR}/test/check.sh"

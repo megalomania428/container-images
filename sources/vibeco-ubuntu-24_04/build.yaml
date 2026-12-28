@@ -1,0 +1,10 @@
+---
+version: "002"
+assets:
+  - "_shared/install/coder.sh:_shared/install/coder.sh"
+  - "_shared/install/profile.sh:_shared/install/profile.sh"
+  - "_shared/sudoers:_shared/sudoers"
+  - "podman.sh:_shared/podman.sh"
+profile:
+  ref: master
+  git_config: _shared/install/profile.gitconfig

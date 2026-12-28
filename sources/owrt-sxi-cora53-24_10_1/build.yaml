@@ -1,0 +1,6 @@
+---
+version: "001"
+assets:
+  - "_shared/install/openwrt/:_shared/files"
+context: _shared
+file: Dockerfile

@@ -1,0 +1,8 @@
+---
+version: "001"
+assets:
+  - "_shared/test/systemd/test.sh:_shared/test/systemd/test.sh"
+tests:
+  post:
+    steps:
+      - bash _shared/test/systemd/check.sh

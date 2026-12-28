@@ -1,0 +1,11 @@
+---
+version: "000"
+platform: linux/amd64
+build_args_env:
+  - ANDROID_SDK_REPOSITORY
+tests:
+  post:
+    steps:
+      - >-
+        podman run --rm -i --pull=never --network=none
+        "${GANTRY_IMAGE}" bash -s <"${GANTRY_SOURCE_DIR}/test/check.sh"

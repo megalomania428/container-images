@@ -1,0 +1,8 @@
+---
+version: "001"
+assets:
+  - "_shared/install/profile.sh:_shared/install/profile.sh"
+  - "_shared/sudoers:_shared/sudoers"
+profile:
+  ref: master
+  git_config: _shared/install/profile.gitconfig

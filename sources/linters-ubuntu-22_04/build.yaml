@@ -1,0 +1,4 @@
+---
+version: "002"
+assets:
+  - "_shared/prepare2check.sh:_shared/prepare2check.sh"
