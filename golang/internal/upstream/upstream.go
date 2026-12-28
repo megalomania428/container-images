@@ -25,14 +25,64 @@ var foreignEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COM
 	"GIT_SHALLOW_FILE"}
 var commitRef = regexp.MustCompile(`^[0-9a-fA-F]{4,40}$`)
 
-// Checkout clones the upstream trees of the recipe and then its profile below
-// sources/<name>/, or resets the clones left there by an earlier run. Nothing is
-// touched when any of them is refused.
-func Checkout(ctx context.Context, root string, r *manifest.Recipe) error {
+// CheckEnv refuses git environment overrides before any git command runs.
+func CheckEnv() error {
 	for _, name := range foreignEnv {
 		if _, ok := os.LookupEnv(name); ok {
 			return fmt.Errorf("%s is set and points git at another repository, unset it", name)
 		}
+	}
+	return nil
+}
+
+// CheckBeforeStage protects checkouts before asset staging can erase _shared.
+func CheckBeforeStage(ctx context.Context, root string, r *manifest.Recipe) error {
+	if _, err := checkedClones(ctx, root, r); err != nil {
+		return err
+	}
+	if len(r.Assets) == 0 {
+		return nil
+	}
+	dir, err := sourcePath(root, r, "_shared")
+	if err != nil {
+		return err
+	}
+	info, err := os.Lstat(dir)
+	if missing(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return nil
+	}
+	if err := (&clone{path: dir}).refuse(ctx, root); err != nil {
+		return fmt.Errorf("stage %s: %w", dir, err)
+	}
+	return nil
+}
+
+// Checkout clones the upstream trees of the recipe and then its profile below
+// sources/<name>/, or resets the clones left there by an earlier run. Nothing is
+// touched when any of them is refused.
+func Checkout(ctx context.Context, root string, r *manifest.Recipe) error {
+	clones, err := checkedClones(ctx, root, r)
+	if err != nil {
+		return err
+	}
+	for _, c := range clones {
+		if err := c.checkout(ctx); err != nil {
+			return fmt.Errorf("checkout %s: %w", c.path, err)
+		}
+	}
+	return nil
+}
+
+func checkedClones(ctx context.Context, root string,
+	r *manifest.Recipe) ([]*clone, error) {
+	if err := CheckEnv(); err != nil {
+		return nil, err
 	}
 	checkouts := r.Upstream
 	if r.Profile != nil {
@@ -42,21 +92,15 @@ func Checkout(ctx context.Context, root string, r *manifest.Recipe) error {
 	for _, c := range checkouts {
 		dir, err := sourcePath(root, r, c.Dir)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		clones = append(clones, &clone{Checkout: c, path: dir})
-	}
-	for _, c := range clones {
-		if err := c.refuse(ctx, root); err != nil {
-			return fmt.Errorf("checkout %s: %w", c.path, err)
+		item := &clone{Checkout: c, path: dir}
+		if err := item.refuse(ctx, root); err != nil {
+			return nil, fmt.Errorf("checkout %s: %w", item.path, err)
 		}
+		clones = append(clones, item)
 	}
-	for _, c := range clones {
-		if err := c.checkout(ctx); err != nil {
-			return fmt.Errorf("checkout %s: %w", c.path, err)
-		}
-	}
-	return nil
+	return clones, nil
 }
 
 // sourcePath makes a path of the recipe absolute.

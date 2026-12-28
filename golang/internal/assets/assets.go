@@ -7,13 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 
+	ci "github.com/megalomania428/go-lib-ci"
+
 	"github.com/megalomania428/container-images/golang/internal/manifest"
-	"github.com/megalomania428/container-images/golang/internal/run"
 )
 
 // Context prepares the build context of one recipe. The caller runs its stages in the
@@ -48,6 +50,12 @@ func (c *Context) File() string {
 // repository root with GANTRY_SOURCE. A recipe without assets keeps its _shared, and
 // with it the clones and downloads of the previous build.
 func (c *Context) Stage(ctx context.Context) error {
+	return c.StageWith(ctx, os.Stdout, nil)
+}
+
+// StageWith sets the prepare script's stdout and adds environment overrides for this
+// build only. In a dry run stdout belongs to the printed podman commands.
+func (c *Context) StageWith(ctx context.Context, stdout io.Writer, env []string) error {
 	info, err := os.Stat(filepath.Join(c.root, c.base))
 	if err != nil {
 		return fmt.Errorf("%s: %w", c.base, err)
@@ -69,11 +77,10 @@ func (c *Context) Stage(ctx context.Context) error {
 		}
 	}
 	for _, script := range c.recipe.Prepare {
-		err := (&run.Runner{}).Run(ctx, run.Command{
-			Name: filepath.Join(c.root, c.base, script),
-			Dir:  c.root,
-			Env:  []string{"GANTRY_SOURCE=" + c.recipe.Name},
-		})
+		vars := append([]string{"GANTRY_SOURCE=" + c.recipe.Name}, env...)
+		err := ci.RunCommand(ctx,
+			ci.WithCommand(filepath.Join(c.root, c.base, script)), ci.WithCommandDir(c.root),
+			ci.WithCommandEnv(vars...), ci.WithCommandStdout(stdout))
 		if err != nil {
 			return fmt.Errorf("%s: prepare: %w", c.base, err)
 		}

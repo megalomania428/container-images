@@ -8,14 +8,15 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 
 	ci "github.com/megalomania428/go-lib-ci"
 )
 
 func (c *clone) cloneShallow(ctx context.Context) error {
-	err := ci.GitClone(ctx, ci.WithGitURL(c.URL), ci.WithGitRef(c.Ref),
-		ci.WithGitDepth(c.Depth), ci.WithGitDir(c.path))
+	err := runGit(ctx, "", "clone", "--branch", c.Ref, "--depth",
+		strconv.Itoa(c.Depth), "--", c.URL, c.path)
 	if err != nil {
 		return c.notTag(err)
 	}

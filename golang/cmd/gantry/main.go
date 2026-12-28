@@ -26,6 +26,7 @@ type command struct {
 
 // commands registers every command with one line.
 var commands = map[string]command{
+	"build":  {runBuild, "build images or a pre-test stage"},
 	"check":  {runCheck, "validate every sources/*/build.yaml"},
 	"matrix": {runMatrix, "choose the sources and write the matrices of their jobs"},
 
@@ -65,13 +66,23 @@ func run(ctx context.Context, args []string) int {
 		fmt.Fprint(os.Stderr, usage())
 		return 2
 	}
-	root, err := ci.CommandOutput(ctx,
-		ci.WithCommand("git", "rev-parse", "--show-toplevel"))
+	var err error
+	if args[0] == "build" {
+		err = checkBuildEnv()
+	}
 	if err == nil {
-		err = cmd.run(ctx, strings.TrimSpace(root))
+		var root string
+		root, err = ci.CommandOutput(ctx,
+			ci.WithCommand("git", "rev-parse", "--show-toplevel"))
+		if err == nil {
+			err = cmd.run(ctx, strings.TrimSpace(root))
+		}
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "gantry: %v\n", err)
+		if failure, ok := err.(*buildError); ok {
+			return min(failure.count, 255)
+		}
 		return 1
 	}
 	return 0

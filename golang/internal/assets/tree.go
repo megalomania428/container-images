@@ -453,11 +453,10 @@ func (t *tree) extract(ctx context.Context, e manifest.Extract) error {
 	if err := t.mkdirAll(dst); err != nil {
 		return err
 	}
-	return (&run.Runner{}).Run(ctx, run.Command{
-		Name: "tar",
-		Args: []string{"-xf", filepath.Join(t.root, archive), "-C", t.host(dst),
-			"--strip-components=" + strconv.Itoa(e.Strip)},
-	})
+	return ci.RunCommand(ctx,
+		ci.WithCommand("tar", "-xf", filepath.Join(t.root, archive), "-C", t.host(dst),
+			"--strip-components="+strconv.Itoa(e.Strip)),
+		ci.WithCommandStdout(os.Stderr))
 }
 func (t *tree) write(f manifest.File) error {
 	name := inShared(f.Path)
