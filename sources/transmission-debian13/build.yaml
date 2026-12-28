@@ -1,0 +1,46 @@
+---
+# cspell:ignore libutp rpavlik Bdfsg Bdeb
+version: "000"
+params:
+  SNAPSHOT: https://snapshot.debian.org/archive/debian
+  MSMTP_POOL: pool/main/m/msmtp
+  TR_ARCHIVE: transmission_4.1.0~beta2%2Bdfsg-3%2Bdeb13u2.debian.tar.xz
+upstream:
+  - url: https://github.com/transmission/transmission.git
+    ref: "4.1.4"
+    dir: _shared/upstream/transmission
+    commit: a6d907d9ea2313143af714d7830feb6c1b60b84c # DevSkim: ignore DS173237
+    submodules:
+      - third-party/dht
+      - third-party/libutp
+      - third-party/small
+      - third-party/wide-integer
+      - third-party/rpavlik-cmake-modules
+downloads:
+  - url: ${SNAPSHOT}/20260904T145907Z/pool/main/t/transmission/${TR_ARCHIVE}
+    sha256: 4358756595f9920a4588c53f11d3100801a1ae911e22eda9cf3590a10616e9af
+    dest: _shared/downloads/transmission.debian.tar.xz
+  - url: ${SNAPSHOT}/20250118T085913Z/${MSMTP_POOL}/msmtp_1.8.28.orig.tar.xz
+    sha256: 3a57f155f54e4860f7dd42138d9bea1af615b99dfab5ab4cd728fc8c09a647a4
+    dest: _shared/downloads/msmtp.orig.tar.xz
+  - url: ${SNAPSHOT}/20250417T023536Z/${MSMTP_POOL}/msmtp_1.8.28-3.debian.tar.xz
+    sha256: 4e5d1d60da59e1cf129c1417e9ede302def7d45acde3d4688e818f6f1a489abd
+    dest: _shared/downloads/msmtp.debian.tar.xz
+extract:
+  - archive: _shared/downloads/transmission.debian.tar.xz
+    dest: _shared/upstream/transmission
+    clean: _shared/upstream/transmission/debian
+  - archive: _shared/downloads/msmtp.orig.tar.xz
+    dest: _shared/upstream/msmtp
+    strip: 1
+    clean: _shared/upstream/msmtp
+  - archive: _shared/downloads/msmtp.debian.tar.xz
+    dest: _shared/upstream/msmtp
+files:
+  - path: _shared/upstream/versions.env
+    content: |
+      TR_DEB_VER='4.1.4-1+p001'
+      MSMTP_DEB_VER='1.8.28-3+p001'
+patches:
+  target: _shared/upstream
+  strict: true

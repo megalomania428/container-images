@@ -1,0 +1,8 @@
+---
+version: "000"
+upstream:
+  - url: https://github.com/eduard256/ozon-mcp-server.git
+    ref: 1f2f7e3dcd301a015e93301f0cfe66ffc0b4c647 # DevSkim: ignore DS173237
+patches:
+  target: _shared/upstream
+context: _shared/upstream

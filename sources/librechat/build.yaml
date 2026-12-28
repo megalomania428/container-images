@@ -1,0 +1,17 @@
+---
+version: "002"
+assets:
+  - podman.sh:_shared/podman.sh
+upstream:
+  - url: https://github.com/danny-avila/LibreChat.git
+    ref: v0.8.5
+copy:
+  - src: files
+    dst: _shared/upstream/files
+  - src: setup-podman.sh
+    dst: _shared/upstream/setup-podman.sh
+  - src: _shared/podman.sh
+    dst: _shared/upstream/podman.sh
+patches:
+  target: _shared/upstream
+context: _shared/upstream

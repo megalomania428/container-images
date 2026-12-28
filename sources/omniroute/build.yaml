@@ -1,0 +1,9 @@
+---
+version: "005"
+upstream:
+  - url: https://github.com/diegosouzapw/OmniRoute.git
+    ref: v3.8.1
+patches:
+  target: _shared/upstream
+context: _shared/upstream
+stage: runner-base

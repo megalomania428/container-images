@@ -1,0 +1,8 @@
+---
+version: "000"
+upstream:
+  - url: https://github.com/jae-jae/fetcher-mcp.git
+    ref: 8754aff66e3d9207502207bf82a493f45f556bb8 # DevSkim: ignore DS173237
+patches:
+  target: _shared/upstream
+context: _shared/upstream

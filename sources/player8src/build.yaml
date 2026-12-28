@@ -1,0 +1,8 @@
+---
+version: "000"
+upstream:
+  - url: https://github.com/microsoft/playwright-mcp.git
+    ref: v0.0.76
+patches:
+  target: _shared/upstream
+context: _shared/upstream

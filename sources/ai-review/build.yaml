@@ -1,0 +1,14 @@
+---
+# cspell:ignore trixie
+version: "001"
+upstream:
+  - url: https://github.com/Nikita-Filonov/ai-review.git
+    ref: v0.68.0
+patches:
+  target: _shared/upstream
+context: _shared/upstream
+build_args:
+  PYTHON_VERSION: 3.11.17-slim-trixie
+tests:
+  pre:
+    stage: test

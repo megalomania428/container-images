@@ -1,0 +1,8 @@
+---
+version: "001"
+upstream:
+  - url: https://github.com/jae-jae/searxng-mul-mcp.git
+    ref: a3881c7
+patches:
+  target: _shared/upstream
+context: _shared/upstream

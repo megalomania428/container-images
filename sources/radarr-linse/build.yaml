@@ -1,0 +1,37 @@
+---
+version: "001"
+params:
+  LS_TAG: 7.0.3.10918-ls331
+upstream:
+  - url: https://github.com/linuxserver/docker-radarr
+    ref: ${LS_TAG}
+    dir: _shared/upstream/container
+    commit: 5ded2f4d149ccdc4c44ad658d945117005cebf60 # DevSkim: ignore DS173237
+    depth: 1
+  - url: https://github.com/Radarr/Radarr
+    ref: v7.0.3.10918
+    dir: _shared/upstream/sources
+    commit: af772b051ac27a0615c7f8b7f78622b6dc183be0 # DevSkim: ignore DS173237
+    depth: 1
+patches:
+  target: _shared/upstream
+  strict: true
+copy:
+  - src: _shared/upstream/sources
+    dst: _shared/upstream/container/sources
+    replace: true
+    after_patches: true
+context: _shared/upstream/container
+platform: linux/amd64
+build_args:
+  BUILD_DATE: ${BUILD_DATE}
+  VERSION: ${LS_TAG}-${IMAGE_VER}
+tests:
+  pre:
+    stage: test
+    jobs:
+      - name: frontend-checks
+        stage: frontend-checks
+  post:
+    steps:
+      - bash "${GANTRY_SOURCE_DIR}/test/smoke.sh" "${GANTRY_IMAGE}"

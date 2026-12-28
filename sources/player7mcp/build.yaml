@@ -1,0 +1,13 @@
+---
+version: "000"
+upstream:
+  - url: https://github.com/bytedance/UI-TARS-desktop.git
+    ref: "@agent-infra/mcp-server-browser@1.1.5"
+patches:
+  target: _shared/upstream
+copy:
+  - src: files
+    dst: _shared/upstream/packages/agent-infra/mcp-servers/browser
+    after_patches: true
+context: _shared/upstream/packages/agent-infra/mcp-servers/browser
+file: _shared/upstream/packages/agent-infra/mcp-servers/browser/Dockerfile.http

@@ -1,0 +1,9 @@
+---
+version: "000"
+depends: [player8src]
+upstream:
+  - url: https://github.com/xtr-dev/mcp-playwright-novnc.git
+    ref: v0.1.0
+patches:
+  target: _shared/upstream
+context: _shared/upstream

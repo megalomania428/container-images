@@ -1,0 +1,28 @@
+---
+version: "002"
+assets:
+  - _shared/install/systemd-docker/:_shared/install/systemd-docker
+  - _shared/test/systemd/test.sh:_shared/test/systemd/test.sh
+upstream:
+  - url: https://github.com/grassmunk/Chicago95.git
+    ref: 6b6ef76c58e2078c913420278b5e17e0aa566374 # DevSkim: ignore DS173237
+    dir: _shared/chicago95
+  - url: https://github.com/matthewmx86/Redmond97.git
+    ref: f33bc057a01f091de774adbbf6abe226f0cb46e0 # DevSkim: ignore DS173237
+    dir: _shared/redmond97
+  - url: https://github.com/faithvoid/Pastel2K.git
+    ref: 9474c53abaf7f8e15ae3403eaa7c8fbb0539c8dc # DevSkim: ignore DS173237
+    dir: _shared/pastel2k
+  - url: https://github.com/parhelion22/xfce-theme-greymond.git
+    ref: 8c4e62604ac52965209d26040870503be3d62f3b # DevSkim: ignore DS173237
+    dir: _shared/greymond
+patches:
+  target: _shared/greymond
+copy:
+  - src: _shared/redmond97/Extras/Icons
+    dst: _shared/user-config/.icons
+    after_patches: true
+tests:
+  post:
+    steps:
+      - source _shared/test/systemd/test.sh; exit "${TEST_RESULT:-1}"

@@ -1,0 +1,16 @@
+---
+version: "000"
+upstream:
+  - url: https://github.com/DIYgod/RSSHub.git
+    ref: v2026.11.17-8661.cf95739
+    commit: cf957392f2d1a42085f182fca83caa6e7a293359 # DevSkim: ignore DS173237
+    depth: 1
+patches:
+  target: _shared/upstream
+context: _shared/upstream
+tests:
+  pre:
+    stage: test
+  post:
+    steps:
+      - bash "${GANTRY_SOURCE_DIR}/test/smoke.sh" "${GANTRY_IMAGE}"
