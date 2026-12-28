@@ -1,0 +1,10 @@
+---
+# cspell:ignore trixie
+include: [postgres]
+version: "000"
+container: false
+params:
+  PG_MAJOR: "17"
+  PG_JIT: "0"
+  PG_SOURCE: apt
+  BASE_IMAGE: mirror.gcr.io/debian:trixie-slim

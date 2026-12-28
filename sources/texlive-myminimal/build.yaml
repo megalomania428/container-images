@@ -1,0 +1,5 @@
+---
+version: "005"
+appimage:
+  image: "${REGISTRY}/${TAG}:latest"
+  script: texlive-appimage.sh

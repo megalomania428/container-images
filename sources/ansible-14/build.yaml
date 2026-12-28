@@ -1,0 +1,4 @@
+---
+include: [ansible]
+version: "006"
+python: "3.14.8"

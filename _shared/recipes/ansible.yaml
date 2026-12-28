@@ -1,0 +1,30 @@
+---
+assets:
+  - _shared/install/ansible/:_shared
+  - _shared/sudoers:_shared/sudoers
+  - _shared/prepare2check.sh:_shared/prepare2check.sh
+  - _shared/install/docker.sh:_shared/docker.sh
+  - _shared/test/systemd/test.sh:_shared/test.sh
+  - asset: podman.sh:_shared/podman.sh
+    when: container
+file: _shared/Dockerfile
+stage: ansible
+build_args:
+  BASE_IMAGE: mirror.gcr.io/ubuntu:24.04
+extra_images:
+  - name: docker-${TAG}
+    stage: docker
+    when: container
+appimage:
+  image: localhost/${TAG}-appimage:local # DevSkim: ignore DS162092
+  script: ansible/build-appimage.sh
+  variant:
+    stage: builder
+    tag_suffix: -appimage
+    build_args:
+      BASE_IMAGE: mirror.gcr.io/ubuntu:18.04
+tests:
+  post:
+    image: docker-${TAG}
+    steps:
+      - 'source _shared/test/systemd/test.sh; exit "${TEST_RESULT:-1}"'

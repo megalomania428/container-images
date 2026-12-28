@@ -1,0 +1,25 @@
+---
+checks:
+  - value: "${TAG}"
+    pattern: "^postgres${PG_MAJOR}-.+$"
+  - value: "${PG_JIT}"
+    pattern: "^[01]$"
+  - value: "${PG_SOURCE}"
+    pattern: "^apt$"
+assets:
+  - _shared/install/postgres/:_shared
+  - _shared/install/ansible/common.sh:_shared/common.sh
+file: _shared/Dockerfile
+stage: "${PG_SOURCE}"
+build_args:
+  BASE_IMAGE: "${BASE_IMAGE}"
+  PG_MAJOR: "${PG_MAJOR}"
+  PG_JIT: "${PG_JIT}"
+appimage:
+  image: localhost/${TAG}:local # DevSkim: ignore DS162092
+  script: postgres/build-appimage.sh
+tests:
+  post:
+    appimage: true
+    steps:
+      - bash _shared/install/postgres/test-appimage.sh

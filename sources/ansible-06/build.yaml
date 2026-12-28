@@ -1,0 +1,6 @@
+---
+include: [ansible]
+version: "006"
+assets:
+  - sources/ansible-06/patches/:_shared/patches
+prepare: [prepare.sh]
