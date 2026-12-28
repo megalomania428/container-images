@@ -39,8 +39,7 @@ func badField(file string) func(field, why string) error {
 }
 
 // validate checks the recipe and fills the defaults of the shell builder.
-func (r *Recipe) validate(file string) error {
-	bad := badField(file)
+func (r *Recipe) validate(bad func(field, why string) error) error {
 	if !sourceName.MatchString(r.Name) {
 		return bad("name", "the source directory must be lowercase like ansible-06")
 	}
@@ -71,7 +70,13 @@ func (r *Recipe) validate(file string) error {
 	if err := r.validateContext(bad); err != nil {
 		return err
 	}
-	return r.validateBuild(bad)
+	if err := r.validateBuild(bad); err != nil {
+		return err
+	}
+	if err := r.validateMerged(bad); err != nil {
+		return err
+	}
+	return r.validateTests(bad)
 }
 
 // validateCheckouts checks the clones, which replace their directories, so no two
@@ -121,7 +126,7 @@ func (r *Recipe) validateCheckouts(bad func(field, why string) error) error {
 		}
 		for j := range i {
 			if within(clones[j].Dir, c.Dir) || within(c.Dir, clones[j].Dir) {
-				return bad(field+".dir", "overlaps "+fields[j]+".dir")
+				return bad(field+".dir", "overlaps "+fields[j]+".dir "+clones[j].Dir)
 			}
 		}
 	}
@@ -129,7 +134,8 @@ func (r *Recipe) validateCheckouts(bad func(field, why string) error) error {
 		for j, c := range clones {
 			if within(a.Dest, c.Dir) {
 				return bad(fmt.Sprintf("assets[%d]", i),
-					"the destination is inside "+fields[j]+".dir, which the checkout erases")
+					"the destination is inside "+fields[j]+".dir "+c.Dir+
+						", which the checkout erases")
 			}
 		}
 	}
@@ -224,7 +230,8 @@ func (r *Recipe) validateBuild(bad func(field, why string) error) error {
 		unique := !slices.ContainsFunc(r.ExtraImages[:i], func(other ExtraImage) bool {
 			return other.Name == image.Name
 		})
-		if !imageName.MatchString(image.Name) || image.Name == r.Name || !unique {
+		if !imageName.MatchString(image.Name) || image.Name == r.Name ||
+			image.Name == r.Name+r.variantSuffix() || !unique {
 			return bad(field+".name", "must be a unique image name")
 		}
 		if !stageName.MatchString(image.Stage) {
@@ -240,6 +247,14 @@ func (r *Recipe) validateBuild(bad func(field, why string) error) error {
 		}
 	}
 	return nil
+}
+
+// variantSuffix is tag_suffix of the AppImage variant, whichever variant is loaded.
+func (r *Recipe) variantSuffix() string {
+	if r.AppImage == nil || r.AppImage.Variant == nil {
+		return ""
+	}
+	return r.AppImage.Variant.TagSuffix
 }
 
 // parse splits the line the way stage_shared_assets does: the source ends at the

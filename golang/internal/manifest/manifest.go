@@ -26,9 +26,20 @@ const recipeFile = "build.yaml"
 //
 // The host prepares the build context in this order: assets, prepare, upstream,
 // profile, downloads, extract, files, copy, patches, copy with after_patches.
+//
+// A string may refer to ${TAG}, which is Name, ${IMAGE_VER}, which is Version,
+// ${REGISTRY}, ${BUILD_DATE} and the params. Version, params and test steps are taken
+// as they are.
 type Recipe struct {
 	// Name is the source directory below sources/; YAML cannot set it.
 	Name string `yaml:"-"`
+	// Include names fragments _shared/recipes/<name>.yaml with the same fields. They
+	// are merged in their order and the recipe over them. A loaded recipe lists the
+	// nested ones too.
+	Include []string `yaml:"include"`
+	// Params are the values of ${NAME}; tests get them as GANTRY_PARAM_<NAME>.
+	Params map[string]string `yaml:"params"`
+	Checks []Check           `yaml:"checks"`
 	// Version is the IMAGE_VER of the image and AppImage tags.
 	Version string `yaml:"version"`
 	// Container publishes the image; it defaults to true, as CONTAINER_IMAGE.
@@ -63,7 +74,19 @@ type Recipe struct {
 	BuildArgsEnv []string     `yaml:"build_args_env"`
 	ExtraImages  []ExtraImage `yaml:"extra_images"`
 	AppImage     *AppImage    `yaml:"appimage"`
-	file         string
+	Tests        *Tests       `yaml:"tests"`
+	// Jobs are the tests jobs with their defaults, named as GANTRY_TARGET.
+	Jobs []TestJob `yaml:"-"`
+	// TagSuffix is appended to Name in the image tags of the AppImage variant.
+	TagSuffix string `yaml:"-"`
+	file      string
+	appImage  bool
+	// published names the extra images of the container variant in either variant.
+	published []string
+	// bad makes an error that names the file where the field was written.
+	bad func(field, why string) error
+	// cycle makes the error of a depends cycle that the recipe leads into.
+	cycle func(group []string) error
 }
 
 // AssetKind tells how the source of an asset is staged.
@@ -79,7 +102,8 @@ const (
 	AssetGlobDirs AssetKind = "glob-dirs"
 )
 
-// Asset is a path or glob staged to Dest, written as "source[:destination]".
+// Asset is a path or glob staged to Dest, written as "source[:destination]" or, for one
+// variant only, as {asset: "source[:destination]", when: container} or appimage.
 type Asset struct {
 	// Source is relative to the repository root.
 	Source string
@@ -155,6 +179,8 @@ type Patches struct {
 type ExtraImage struct {
 	Name  string `yaml:"name"`
 	Stage string `yaml:"stage"`
+	// When keeps the image in one variant only: container or appimage.
+	When string `yaml:"when"`
 }
 
 // AppImage packs an AppImage by running Script in Image.
@@ -162,6 +188,8 @@ type AppImage struct {
 	Image string `yaml:"image"`
 	// Script is relative to _shared/install/ of the repository root.
 	Script string `yaml:"script"`
+	// Variant changes the build of Image under GANTRY_APPIMAGE=1.
+	Variant *Variant `yaml:"variant"`
 }
 
 // Names lists the sources that have a recipe, sorted. A source is a directory below
@@ -192,18 +220,48 @@ func Names(root string) ([]string, error) {
 }
 
 // Load reads and validates the recipe of the source name below the repository root.
-func Load(root, name string) (*Recipe, error) {
-	r, err := load(root, name)
+func Load(root, name string, opts ...Option) (*Recipe, error) {
+	r, err := load(root, name, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return r, nil
 }
 
-// load also returns a recipe that fails decode or validate, with at least its
-// depends, so that LoadAll still finds every cycle.
-func load(root, name string) (*Recipe, error) {
+// load also returns a recipe that fails, with at least the depends of the files read
+// before the failure, so that LoadAll still finds every cycle.
+func load(root, name string, opts ...Option) (*Recipe, error) {
+	o := options{}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	file := filepath.Join(root, "sources", name, recipeFile)
+	m := &merger{root: root, recipe: file, origins: map[*yaml.Node]origin{},
+		includes: map[string][]string{}, scalars: map[string][]*yaml.Node{},
+		dependsIn: map[string]string{}}
+	r := &Recipe{Name: name, file: file, appImage: o.appImage, cycle: m.cycle}
+	doc, err := m.read(file, nil)
+	if err == nil {
+		err = m.resolve(doc, name, o)
+	}
+	if err == nil {
+		// parse has already decoded every node, so no field is left to name here; this
+		// only keeps a surprise from yaml.v3 from reaching the user without the file.
+		if err = doc.Decode(r); err != nil {
+			err = fmt.Errorf("%s: %w", file, err)
+		}
+	}
+	if err != nil {
+		return &Recipe{Name: name, file: file, bad: badField(file), cycle: m.cycle,
+			Depends: m.depends}, err
+	}
+	m.setDepends(doc, r.Depends)
+	r.Include, r.published, r.bad = m.included, m.published, m.fields(doc)
+	return r, r.validate(r.bad)
+}
+
+// readFile reads a recipe or a fragment.
+func readFile(file string) ([]byte, error) {
 	if info, err := os.Stat(file); err == nil && !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s: not a regular file", file)
 	}
@@ -211,19 +269,12 @@ func load(root, name string) (*Recipe, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	r := &Recipe{Name: name, file: file}
-	if err := decode(data, r, file); err != nil {
-		var deps struct {
-			Depends []string `yaml:"depends"`
-		}
-		_ = yaml.Unmarshal(data, &deps) // best effort: the error above is reported
-		return &Recipe{Name: name, file: file, Depends: deps.Depends}, err
-	}
-	return r, r.validate(file)
+	return data, nil
 }
 
 // LoadAll loads every recipe and checks that depends names recipes without a cycle;
-// the error reports all broken recipes at once.
+// the error reports all broken recipes at once. The recipes are those of the
+// published images, the AppImage variant is only checked.
 func LoadAll(root string) ([]*Recipe, error) {
 	names, err := Names(root)
 	if err != nil {
@@ -231,11 +282,14 @@ func LoadAll(root string) ([]*Recipe, error) {
 	}
 	var recipes []*Recipe
 	var errs []error
-	byName := map[string]*Recipe{}
+	byName, appImages := map[string]*Recipe{}, map[string]*Recipe{}
 	for _, name := range names {
 		r, err := load(root, name)
 		if r != nil {
 			byName[name] = r
+		}
+		if err == nil && r.AppImage != nil {
+			appImages[name], err = load(root, name, WithAppImage())
 		}
 		if err != nil {
 			errs = append(errs, err)
@@ -246,41 +300,65 @@ func LoadAll(root string) ([]*Recipe, error) {
 	for _, r := range recipes {
 		for i, dep := range r.Depends {
 			if !slices.Contains(names, dep) {
-				errs = append(errs, fmt.Errorf("%s: depends[%d]: no recipe sources/%s/%s",
-					r.file, i, dep, recipeFile))
+				errs = append(errs, r.bad(fmt.Sprintf("depends[%d]", i),
+					fmt.Sprintf("no recipe sources/%s/%s", dep, recipeFile)))
 			}
 		}
 	}
 	errs = append(errs, dependsCycles(byName, names)...)
-	errs = append(errs, extraImageClashes(byName, names)...)
+	errs = append(errs, imageClashes(byName, appImages, names)...)
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
 	return recipes, nil
 }
 
-// extraImageClashes reports an extra image named like a source or like an extra image
-// of an earlier recipe, as both would get the same image tag. A repeat inside one
-// recipe is validate's job.
-func extraImageClashes(byName map[string]*Recipe, names []string) []error {
-	owner := map[string]string{}
+// imageClashes reports two recipes with one image tag, among source names, names with
+// tag_suffix and extra images of both variants. A repeat inside one recipe is
+// validate's job.
+func imageClashes(byName, appImages map[string]*Recipe, names []string) []error {
 	var errs []error
+	suffixed := map[string]string{}
 	for _, name := range names {
 		r := byName[name]
-		if r == nil {
+		if r == nil || r.variantSuffix() == "" {
 			continue
 		}
-		bad := badField(r.file)
-		for i, image := range r.ExtraImages {
-			field, first := fmt.Sprintf("extra_images[%d].name", i), owner[image.Name]
-			switch {
-			case image.Name != name && slices.Contains(names, image.Name):
-				errs = append(errs, bad(field, "is the name of source "+image.Name))
-			case first != "" && first != name:
-				errs = append(errs, bad(field, "is also an extra image of "+first))
+		field, full := "appimage.variant.tag_suffix", name+r.variantSuffix()
+		switch first := suffixed[full]; {
+		case slices.Contains(names, full):
+			errs = append(errs, r.bad(field, "makes the name of source "+full))
+		case first != "":
+			errs = append(errs, r.bad(field, "makes the same image name as "+first))
+		default:
+			suffixed[full] = name
+		}
+	}
+	owner := map[string]string{}
+	for _, name := range names {
+		seen := map[string]bool{}
+		for _, r := range []*Recipe{byName[name], appImages[name]} {
+			if r == nil {
+				continue
 			}
-			if first == "" {
-				owner[image.Name] = name
+			for i, image := range r.ExtraImages {
+				if seen[image.Name] {
+					continue
+				}
+				seen[image.Name] = true
+				field := fmt.Sprintf("extra_images[%d].name", i)
+				first, app := owner[image.Name], suffixed[image.Name]
+				switch {
+				case image.Name != name && slices.Contains(names, image.Name):
+					errs = append(errs, r.bad(field, "is the name of source "+image.Name))
+				case app != "" && app != name:
+					errs = append(errs, r.bad(field, "is the AppImage image of "+app))
+				case first != "" && first != name:
+					errs = append(errs, r.bad(field, "is also an extra image of "+first))
+				}
+				if first == "" {
+					owner[image.Name] = name
+				}
 			}
 		}
 	}
@@ -320,8 +398,7 @@ func dependsCycles(byName map[string]*Recipe, names []string) []error {
 		stack = stack[:i]
 		if len(group) > 1 || self {
 			slices.Sort(group)
-			errs = append(errs, fmt.Errorf("%s: depends: cycle among %s",
-				byName[name].file, strings.Join(group, ", ")))
+			errs = append(errs, byName[name].cycle(group))
 		}
 	}
 	for _, name := range names {
@@ -332,39 +409,33 @@ func dependsCycles(byName map[string]*Recipe, names []string) []error {
 	return errs
 }
 
-// decode reads exactly one YAML document into r. Every problem of its content is
-// reported as "<file>: <field>: <reason>" with a field like upstream[0].depth, because
-// yaml.v3 names only a line. A YAML syntax error, a second document and a root that
-// is not a mapping concern the whole file, so they have no field.
-func decode(data []byte, r *Recipe, file string) error {
+// parse reads exactly one YAML document with the fields of a recipe and returns its
+// root mapping, empty for an empty document. Every problem of its content is reported
+// as "<file>: <field>: <reason>" with a field like upstream[0].depth, because yaml.v3
+// names only a line. A YAML syntax error, a second document and a root that is not a
+// mapping concern the whole file, so they have no field.
+func parse(data []byte, file string) (*yaml.Node, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	var doc, extra yaml.Node
 	if err := decoder.Decode(&doc); err != nil && err != io.EOF {
-		return fmt.Errorf("%s: %w", file, err)
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	err := decoder.Decode(&extra)
 	if err == nil {
-		return fmt.Errorf("%s: expected exactly one YAML document", file)
+		return nil, fmt.Errorf("%s: expected exactly one YAML document", file)
 	}
 	if err != io.EOF {
-		return fmt.Errorf("%s: %w", file, err)
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	if doc.Kind == 0 || doc.Content[0].Tag == "!!null" {
-		return nil
+		return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}, nil
 	}
 	root := doc.Content[0]
 	if root.Kind != yaml.MappingNode {
-		return fmt.Errorf("%s: line %d: a recipe is a mapping of fields", file, root.Line)
+		return nil, fmt.Errorf("%s: line %d: a recipe is a mapping of fields", file,
+			root.Line)
 	}
-	if err := walk(root, reflect.TypeOf(r), "", badField(file)); err != nil {
-		return err
-	}
-	// walk has already decoded every node, so no field is left to name here; this
-	// only keeps a surprise from yaml.v3 from reaching the user without the file.
-	if err := root.Decode(r); err != nil {
-		return fmt.Errorf("%s: %w", file, err)
-	}
-	return nil
+	return root, walk(root, reflect.TypeFor[Recipe](), "", badField(file))
 }
 
 var assetType = reflect.TypeFor[Asset]()
@@ -383,6 +454,9 @@ func walk(node *yaml.Node, t reflect.Type, field string,
 	}
 	if node.Tag == "!!null" {
 		return bad(field, fmt.Sprintf("line %d: must not be empty", node.Line))
+	}
+	if t == assetType && node.Kind == yaml.MappingNode {
+		t = reflect.TypeFor[assetEntry]()
 	}
 	kind, items := t.Kind(), node.Content
 	switch {
@@ -450,6 +524,10 @@ func leaf(node *yaml.Node, t reflect.Type) error {
 	var typeErr *yaml.TypeError
 	if errors.As(err, &typeErr) {
 		err = errors.New(typeErr.Errors[0])
+	}
+	if err == nil && t.Kind() == reflect.Int && node.ShortTag() != "!!int" {
+		// yaml.v3 drops the fraction of a number.
+		return fmt.Errorf("line %d: must be an integer", node.Line)
 	}
 	return err
 }

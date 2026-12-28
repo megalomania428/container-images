@@ -113,8 +113,8 @@ func TestLoadErrors(t *testing.T) {
 		},
 		{
 			"asset mapping",
-			"assets: [{asset: a}]\n",
-			"assets[0]: line 2: an asset is a string",
+			"assets: [{assets: a}]\n",
+			"assets[0].assets: line 2: field not found",
 		},
 		{"asset dest", "assets: ['a.sh:files/a.sh']\n", "assets[0]"},
 		{"asset escape", "assets: ['../a.sh:_shared/a.sh']\n", "assets[0]"},
