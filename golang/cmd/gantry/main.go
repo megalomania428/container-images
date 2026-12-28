@@ -28,6 +28,11 @@ type command struct {
 var commands = map[string]command{
 	"check":  {runCheck, "validate every sources/*/build.yaml"},
 	"matrix": {runMatrix, "choose the sources and write the matrices of their jobs"},
+
+	"push":           {runPush, "publish the images of selected sources"},
+	"appimage":       {runAppImage, "build and publish an AppImage"},
+	"ensure-release": {runEnsureRelease, "ensure the AppImage release"},
+	"test-appimage":  {runTestAppImage, "test an AppImage"},
 }
 
 func usage() string {
