@@ -20,9 +20,11 @@ const testRecipe = "version: '1.0'\ncontainer: false\nparams: {FLAVOR: plain}\n"
 	"tests: {post: {appimage: true, steps: ['" + testStep + "']}}\n"
 
 // The step records what it gets; it has no single quote, so YAML takes it verbatim.
-const testStep = `printf "%s\n" "$(cat "$GANTRY_APPIMAGE_FILE")" "$APPIMAGE_FILE" ` +
-	`"$GANTRY_SOURCE $GANTRY_VERSION $GANTRY_PARAM_FLAVOR $TAG $IMAGE_VER" ` +
-	`"$GANTRY_REGISTRY $TARGET_REGISTRY $GANTRY_TARGET [$GH_TOKEN]" >seen`
+const testStep = `printf "%s\n" "$(cat "$GANTRY_APPIMAGE_FILE")" ` +
+	`"$GANTRY_APPIMAGE_FILE" ` +
+	`"$GANTRY_SOURCE $GANTRY_VERSION $GANTRY_PARAM_FLAVOR" ` +
+	`"$GANTRY_REGISTRY $GANTRY_TARGET [$GH_TOKEN]" ` +
+	`"[${APPIMAGE_FILE-}][${TAG-}][${IMAGE_VER-}][${TARGET_REGISTRY-}]" >seen`
 
 // The packer prints progress to stdout and writes the AppImage into /output.
 const fakePodman = "#!/usr/bin/env bash\nset -ueo pipefail\n" +
@@ -149,6 +151,7 @@ func capture(t *testing.T, command func(context.Context, string) error, root str
 
 func Test_runAppImage(t *testing.T) {
 	repo := newTestRepo(t, nil)
+	t.Setenv("GITHUB_ACTIONS", "true")
 	stdout, stderr, err := capture(t, runAppImage, repo.root)
 	if err != nil {
 		t.Fatal(err, stderr)
@@ -162,6 +165,13 @@ func Test_runAppImage(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "progress of the packer") {
 		t.Errorf("stderr = %q", stderr)
+	}
+	args, err := os.ReadFile(repo.log)
+	wantArgs := "--pull=never --device /dev/fuse"
+	wantEnv := "-e GANTRY_SOURCE=app.x -e GANTRY_VERSION=1.0 -e GANTRY_PYENV_VERSION="
+	if err != nil || !strings.Contains(string(args), wantArgs) ||
+		!strings.Contains(string(args), wantEnv) {
+		t.Errorf("packer args = %q, err = %v", args, err)
 	}
 }
 
@@ -197,6 +207,10 @@ func Test_runTestAppImage(t *testing.T) {
 		"app.x-1_0_dev_42_2.AppImage": "of another attempt",
 		"other-1_0_dev_42_1.AppImage": "of another source",
 	})
+	oldNames := []string{"APPIMAGE_FILE", "TAG", "IMAGE_VER", "TARGET_REGISTRY"}
+	for _, name := range oldNames {
+		t.Setenv(name, "")
+	}
 	t.Setenv("GITHUB_RUN_ATTEMPT", "2")
 	t.Setenv("GANTRY_APPIMAGE_ASSET", "app.x-1_0_dev_42_1.AppImage")
 	stdout, stderr, err := capture(t, runTestAppImage, repo.root)
@@ -204,8 +218,8 @@ func Test_runTestAppImage(t *testing.T) {
 		t.Fatal(err, stdout, stderr)
 	}
 	path := filepath.Join(repo.root, "appimage-output", "app.x-1_0_dev_42_1.AppImage")
-	want := "of the build\n" + path + "\napp.x 1.0 plain app.x 1.0\n" +
-		"localhost/test localhost/test post []\n"
+	want := "of the build\n" + path + "\napp.x 1.0 plain\n" +
+		"localhost/test post []\n[][][][]\n"
 	data, err := os.ReadFile(filepath.Join(repo.root, "seen"))
 	if err != nil || string(data) != want {
 		t.Errorf("seen = %q, want %q, %v", data, want, err)

@@ -2,28 +2,20 @@
 # cspell:ignore fusermount PGPORT PGDATA initdb runuser pgai llvmjit trgm bitcode psql
 # cspell:ignore urandom regextype multibyte journalctl tmpfs
 #
-# APPIMAGE_TEST of the postgres recipe, run by _shared/_all/appimage.sh from the
-# repository root. Starts the server of APPIMAGE_FILE by postgresql-appimage@.service
-# in systemd containers.
+# Tests the AppImage downloaded by gantry, from the repository root.
+# Starts its server by postgresql-appimage@.service in systemd containers.
 set -ueo pipefail
 # First without FUSE from an extracted copy, then mounted through FUSE. A runner
 # without working FUSE fails the test instead of skipping.
-: "${TAG:?TAG must be set}"
-: "${APPIMAGE_FILE:?APPIMAGE_FILE must be set}"
-: "${TARGET_REGISTRY:?TARGET_REGISTRY must be set}"
-read -r PG_MAJOR PG_JIT < <(
-  # shellcheck disable=2016
-  PUSHING=1 TAG="${TAG}" bash -c 'source "sources/${TAG}/vars.sh" >/dev/null
-    printf "%s %s\n" "${PG_MAJOR}" "${PG_JIT}"'
-)
-[[ -n "${PG_MAJOR:-}" && -n "${PG_JIT:-}" ]] || {
-  echo "test-appimage.sh: cannot read PG_MAJOR and PG_JIT of [${TAG}]" >&2
-  exit 1
-}
-SYSTEMD_IMAGE="${TARGET_REGISTRY}/systemd-debian13:latest"
+: "${GANTRY_SOURCE:?GANTRY_SOURCE must be set}"
+: "${GANTRY_APPIMAGE_FILE:?GANTRY_APPIMAGE_FILE must be set}"
+: "${GANTRY_REGISTRY:?GANTRY_REGISTRY must be set}"
+PG_MAJOR="${GANTRY_PARAM_PG_MAJOR:?GANTRY_PARAM_PG_MAJOR must be set}"
+PG_JIT="${GANTRY_PARAM_PG_JIT:?GANTRY_PARAM_PG_JIT must be set}"
+SYSTEMD_IMAGE="${GANTRY_REGISTRY}/systemd-debian13:latest"
 INSTANCE="${PG_MAJOR}-main"
 UNIT="postgresql-appimage@${INSTANCE}.service"
-APPIMAGE_NAME="$(basename "${APPIMAGE_FILE}")"
+APPIMAGE_NAME="$(basename "${GANTRY_APPIMAGE_FILE}")"
 APPIMAGE_PATH="/opt/postgresql-appimage/${APPIMAGE_NAME}"
 STATE_DIR='/var/lib/postgresql-appimage'
 LAUNCHER='/usr/local/sbin/postgresql-appimage'
@@ -78,7 +70,7 @@ start_container() {
   [[ "${state}" == 'running' || "${state}" == 'degraded' ]] ||
     fail "systemd in [${name}] is not ready: [${state}]"
   in_c mkdir -p "$(dirname "${APPIMAGE_PATH}")"
-  podman cp "${APPIMAGE_FILE}" "${name}:${APPIMAGE_PATH}"
+  podman cp "${GANTRY_APPIMAGE_FILE}" "${name}:${APPIMAGE_PATH}"
   in_c chmod 0755 "${APPIMAGE_PATH}"
 }
 # Install the unit from the AppImage and write the environment of the instance.

@@ -2,10 +2,10 @@
 # cspell:ignore patchelf bitcode llvmjit RUNPATH SONAME psql sysusers appdir appimagetool
 #
 # Builds the PostgreSQL AppImage inside the image of _shared/install/postgres/Dockerfile.
-# Usage: TAG=postgres17-debian13 IMAGE_VER=000 build-appimage.sh
+# Usage: GANTRY_SOURCE=postgres17-debian13 GANTRY_VERSION=000 build-appimage.sh
 set -ueo pipefail
-: "${TAG:?TAG environment variable must be set (e.g., postgres17-debian13)}"
-: "${IMAGE_VER:?IMAGE_VER environment variable must be set (e.g., 000)}"
+: "${GANTRY_SOURCE:?GANTRY_SOURCE must be set (e.g., postgres17-debian13)}"
+: "${GANTRY_VERSION:?GANTRY_VERSION must be set (e.g., 000)}"
 : "${PG_MAJOR:?PG_MAJOR must come from the ENV of the build image}"
 : "${PG_JIT:?PG_JIT must come from the ENV of the build image}"
 RECIPE='/workspace/_shared/install/postgres'
@@ -15,7 +15,7 @@ source "${COMMON_SH}"
 PG_PACKAGES=("postgresql-${PG_MAJOR}" "postgresql-client-${PG_MAJOR}")
 # their libraries always come from the host, like those of is_host_lib
 HOST_PACKAGES=(libc6 libgcc-s1 libstdc++6)
-APP_NAME="${TAG}-${IMAGE_VER}"
+APP_NAME="${GANTRY_SOURCE}-${GANTRY_VERSION}"
 APPDIR="/tmp/${APP_NAME}.AppDir"
 SHARE_DIR="${APPDIR}/usr/share/postgresql-appimage"
 TOOL_URL='https://github.com/AppImage/appimagetool/releases/latest/download'

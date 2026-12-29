@@ -154,8 +154,8 @@ func (s *Selector) changedFiles(ctx context.Context) ([]string, error) {
 }
 
 // touched reports a change below the source or in any file outside it that the recipe
-// names: a fragment, an asset of either variant, the .git/config of the profile and the
-// script of the AppImage.
+// names in either variant: a fragment, an asset, the profile config, the AppImage
+// packer or a test step.
 func (s *Selector) touched(r *manifest.Recipe, files []string) (bool, error) {
 	paths := []string{"sources/" + r.Name}
 	for _, name := range r.Include {
@@ -164,7 +164,7 @@ func (s *Selector) touched(r *manifest.Recipe, files []string) (bool, error) {
 	if r.Profile != nil {
 		paths = append(paths, path.Clean(r.Profile.GitConfig))
 	}
-	assets := r.Assets
+	assets, jobs := r.Assets, r.Jobs
 	if r.AppImage != nil {
 		paths = append(paths, path.Join("_shared/install", r.AppImage.Script))
 		variant, err := manifest.Load(s.Root, r.Name, manifest.WithAppImage())
@@ -172,6 +172,7 @@ func (s *Selector) touched(r *manifest.Recipe, files []string) (bool, error) {
 			return false, err
 		}
 		assets = append(slices.Clone(assets), variant.Assets...)
+		jobs = append(slices.Clone(jobs), variant.Jobs...)
 	}
 	for _, file := range files {
 		if slices.ContainsFunc(paths, func(p string) bool { return within(file, p) }) {
@@ -181,6 +182,13 @@ func (s *Selector) touched(r *manifest.Recipe, files []string) (bool, error) {
 			hit, err := matches(asset, file)
 			if hit || err != nil {
 				return hit, err
+			}
+		}
+		for _, job := range jobs {
+			for _, step := range job.Steps {
+				if strings.Contains(step, file) {
+					return true, nil
+				}
 			}
 		}
 	}

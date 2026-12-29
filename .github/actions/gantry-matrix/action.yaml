@@ -1,0 +1,44 @@
+---
+name: Define the gantry matrices
+description: Select sources and freeze the publication mode and tag date.
+outputs:
+  mode:
+    description: Publication mode of the event.
+    value: ${{ steps.context.outputs.mode }}
+  date:
+    description: Date used by every job of this pipeline.
+    value: ${{ steps.context.outputs.date }}
+  containers:
+    description: Matrix of container pipelines.
+    value: ${{ steps.matrix.outputs.containers }}
+  has_containers:
+    description: Whether there are any container pipelines.
+    value: ${{ steps.matrix.outputs.has_containers }}
+  appimages:
+    description: Matrix of AppImage pipelines.
+    value: ${{ steps.matrix.outputs.appimages }}
+  has_appimages:
+    description: Whether there are any AppImage pipelines.
+    value: ${{ steps.matrix.outputs.has_appimages }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-gantry
+    - name: Freeze the publication mode and date
+      id: context
+      shell: bash
+      env:
+        MODE: ${{ github.event_name == 'pull_request' && 'dev' ||
+          github.event_name == 'schedule' && 'schedule' || 'release' }}
+      run: printf 'mode=%s\ndate=%s\n' "$MODE" "$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+    - name: Define the matrices
+      id: matrix
+      shell: bash
+      env:
+        GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        GANTRY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        GANTRY_MODE: ${{ steps.context.outputs.mode }}
+        GANTRY_DATE: ${{ steps.context.outputs.date }}
+        GANTRY_VERSION_SUFFIX: ${{ format('{0}.{1}', github.run_number,
+          github.run_attempt) }}
+      run: gantry matrix

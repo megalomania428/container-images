@@ -37,9 +37,7 @@ func Test(ctx context.Context, root, path string, recipe *manifest.Recipe,
 	for _, name := range slices.Sorted(maps.Keys(recipe.Params)) {
 		vars = append(vars, "GANTRY_PARAM_"+name+"="+recipe.Params[name])
 	}
-	// The old names serve the scripts that the shell builder runs too. The empty
-	// GH_TOKEN hides the inherited one from the steps.
-	vars = append(vars, "TAG="+recipe.Name, "IMAGE_VER="+recipe.Version,
-		"TARGET_REGISTRY="+env.Registry, "APPIMAGE_FILE="+path, "GH_TOKEN=")
+	// Hide the token used to fetch the draft asset from the test steps.
+	vars = append(vars, "GH_TOKEN=")
 	return runner.Steps(ctx, root, vars, job.Steps)
 }

@@ -2,11 +2,13 @@
 # cspell:ignore manylinux libcst appdir appimagetool apprun pkgs sitecustomize sshconfig
 set -euo pipefail
 # Builds AppImage for ansible-NN or mkosi-NN tags.
-# Runs inside the builder stage of the ansible image built with APPIMAGE_TARGET.
-# Usage: TAG=ansible-11 IMAGE_VER=001 build-appimage.sh
+# Runs inside the builder stage of the ansible image built with GANTRY_APPIMAGE=1.
+# Usage: GANTRY_SOURCE=ansible-11 GANTRY_VERSION=001 \
+#   GANTRY_PYENV_VERSION=3.11.17 build-appimage.sh
 # Requires pyenv with Python, downloads appimagetool to /usr/local/bin if missing
-: "${TAG:?TAG environment variable must be set (e.g., ansible-11)}"
-: "${IMAGE_VER:?IMAGE_VER environment variable must be set (e.g., 001)}"
+: "${GANTRY_SOURCE:?GANTRY_SOURCE environment variable must be set (e.g., ansible-11)}"
+: "${GANTRY_VERSION:?GANTRY_VERSION environment variable must be set (e.g., 001)}"
+: "${GANTRY_PYENV_VERSION:?GANTRY_PYENV_VERSION must be set}"
 APPIMAGETOOL='/usr/local/bin/appimagetool.AppImage'
 if [[ ! -x "${APPIMAGETOOL}" ]]; then
   echo 'Downloading appimagetool…'
@@ -25,16 +27,16 @@ echo "Installing runtime packages…"
 apt-get update -q
 read -ra _rt_pkgs <<<"$(python_runtime_packages)"
 _add_pkgs=()
-case "${TAG}" in
+case "${GANTRY_SOURCE}" in
 mkosi-*)
   read -ra _add_pkgs <<<"$(mkosi_system_packages)"
   ;;
 esac
 apt-get install -y --no-install-recommends "${_rt_pkgs[@]}" "${_add_pkgs[@]}"
 rm -rf /var/lib/apt/lists/*
-APP_NAME="${TAG}-${IMAGE_VER}"
-APPDIR="${PYENV_ROOT}/versions/${PYENV_VERSION_PYTHON}"
-echo "Building AppImage for ${TAG} with Python ${PYENV_VERSION_PYTHON}"
+APP_NAME="${GANTRY_SOURCE}-${GANTRY_VERSION}"
+APPDIR="${PYENV_ROOT}/versions/${GANTRY_PYENV_VERSION}"
+echo "Building AppImage for ${GANTRY_SOURCE} with Python ${GANTRY_PYENV_VERSION}"
 cd "$APPDIR"
 # Create sitecustomize.py for portable shebangs
 echo "Creating sitecustomize.py…"
@@ -45,9 +47,9 @@ ScriptMaker._build_shebang = lambda self, exe, post: b'#!/usr/bin/env python3' +
 SITECUSTOMIZE_EOF
 echo "Upgrading pip, setuptools, wheel…"
 bin/python -m pip install --upgrade --force-reinstall pip setuptools wheel
-case "${TAG}" in
+case "${GANTRY_SOURCE}" in
 ansible-*)
-  REQUIREMENTS="/workspace/sources/${TAG}/requirements.txt"
+  REQUIREMENTS="/workspace/sources/${GANTRY_SOURCE}/requirements.txt"
   if [[ ! -f "${REQUIREMENTS}" ]]; then
     echo "Error: requirements.txt not found at ${REQUIREMENTS}"
     exit 1
@@ -65,7 +67,7 @@ mkosi-*)
   bin/python -m pip install 'mkosi @ git+https://github.com/systemd/mkosi.git@v26'
   ;;
 *)
-  echo "Error: unknown TAG format: ${TAG}"
+  echo "Error: unknown source format: ${GANTRY_SOURCE}"
   exit 1
   ;;
 esac
@@ -81,7 +83,7 @@ HERE="$(dirname "$(readlink -f "$0")")"
 CMD="$(basename "$0")"
 _APP_PATH="${HERE}/bin:${HERE}/usr/bin:${HERE}/usr/sbin:${HERE}/sbin"
 APPRUN_HEADER
-case "${TAG}" in
+case "${GANTRY_SOURCE}" in
 mkosi-*)
   # Bundle system tool binaries, libs and data from mkosi dependencies
   echo "Bundling system tools…"
@@ -98,12 +100,12 @@ export PYTHONHOME="${HERE}"
 EOF
   ;;
 ansible-*)
-  ANSIBLE_VERSION="${TAG#ansible-}"
+  ANSIBLE_VERSION="${GANTRY_SOURCE#ansible-}"
   apply_flush_line_patch \
     "$APPDIR" "${PATCH_DIR}/flush-line.patch" "${ANSIBLE_VERSION}"
   apply_async_check_patch \
     "$APPDIR" "${PATCH_DIR}/async-check.patch" "${ANSIBLE_VERSION}"
-  apply_recipe_patches "$APPDIR" "/workspace/sources/${TAG}/patches"
+  apply_recipe_patches "$APPDIR" "/workspace/sources/${GANTRY_SOURCE}/patches"
   cd "$APPDIR"
   # shellcheck disable=2016
   _DEFAULT_BIN='${HERE}/bin/python'

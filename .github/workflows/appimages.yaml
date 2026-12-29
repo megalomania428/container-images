@@ -1,5 +1,4 @@
 # kics-scan disable=555ab8f9-2001-455e-a077-f2d0f41e2fb9
-# cspell:ignore ncipollo
 ---
 name: app-images
 on:
@@ -9,89 +8,62 @@ on:
     tags:
       - "*"
   pull_request:
+  schedule:
+    - cron: "1 1 * * 4"
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+permissions: {}
 jobs:
-  define-matrix:
-    name: define matrix
+  prepare:
+    if: github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-24.04
+    timeout-minutes: 22
     permissions:
       contents: write
     outputs:
-      matrix: ${{ steps.define-matrix.outputs.matrix }}
+      appimages: ${{ steps.matrix.outputs.appimages }}
+      has_appimages: ${{ steps.matrix.outputs.has_appimages }}
+      mode: ${{ steps.matrix.outputs.mode }}
+      date: ${{ steps.matrix.outputs.date }}
+      release_id: ${{ steps.release.outputs.release_id }}
+      release_repo: ${{ steps.release.outputs.release_repo }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          submodules: true
           persist-credentials: false
-      - name: define matrix
-        id: define-matrix
+      - uses: ./.github/actions/gantry-matrix
+        id: matrix
+      - name: Ensure the AppImage release
+        id: release
+        if: steps.matrix.outputs.has_appimages == 'true'
         env:
-          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          source _shared/_all/matrix.sh
-          echo "matrix=${APP_MATRIX}" >> "${GITHUB_OUTPUT}"
-      - name: create release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-        uses: ncipollo/release-action@v1 # zizmor: ignore[superfluous-actions]
-        with:
-          allowUpdates: true
-          name: AppImage [v${{ github.ref_name }}] binaries
-          body: version [${{ github.ref_name }}] of AppImage binaries
-  appimage:
-    name: "build ${{ matrix.tag }} AppImage"
-    needs: define-matrix
-    if: ${{ !contains(needs.define-matrix.outputs.matrix, '__skip__') }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GANTRY_MODE: ${{ steps.matrix.outputs.mode }}
+          GANTRY_DATE: ${{ steps.matrix.outputs.date }}
+          GANTRY_VERSION_SUFFIX: ${{ format('{0}.{1}', github.run_number,
+            github.run_attempt) }}
+        run: gantry ensure-release
+  appimages:
+    needs: prepare
+    if: needs.prepare.outputs.has_appimages == 'true'
+    name: ${{ matrix.source }}
     permissions:
       contents: write
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.define-matrix.outputs.matrix) }}
-    timeout-minutes: 22
-    runs-on: ubuntu-24.04
-    steps:
-      - name: checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-          submodules: recursive
-          persist-credentials: false
-      - name: build ${{ matrix.tag }} AppImage
-        env:
-          MATRIX_TAG: ${{ matrix.tag }}
-        run: |
-          sudo ./podman.sh
-          _tag="${MATRIX_TAG}"
-          APPIMAGE_TARGET="${_tag}" MANUAL_IMAGES_DIRS="${_tag}/" _shared/_all/build.sh
-          TAG="${_tag}" _shared/_all/appimage.sh
-      - name: make draft and upload AppImage
-        if: >-
-          github.event_name == 'pull_request' || (
-            (github.event_name == 'push')
-          ) && github.ref == 'refs/heads/master'
-        uses: ncipollo/release-action@v1 # zizmor: ignore[superfluous-actions]
-        with:
-          name: >
-            branch [${{
-              github.head_ref == '' && github.ref_name || github.head_ref
-            }}] of AppImage binaries
-          draft: true
-          allowUpdates: true
-          tag: v999
-          artifacts: "appimage-output/*.AppImage"
-          body: >
-            branch [${{
-              github.head_ref == '' && github.ref_name || github.head_ref
-            }}] of AppImage binaries from recent commit by GitHub actions
-      - name: make release and upload AppImage
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-        uses: ncipollo/release-action@v1 # zizmor: ignore[superfluous-actions]
-        with:
-          allowUpdates: true
-          artifacts: "appimage-output/*.AppImage"
-          name: AppImage [v${{ github.ref_name }}] binaries
-          body: version [${{ github.ref_name }}] of AppImage binaries
+      matrix: ${{ fromJSON(needs.prepare.outputs.appimages) }}
+    uses: ./.github/workflows/gantry-appimage.yaml
+    with:
+      release_id: ${{ needs.prepare.outputs.release_id }}
+      release_repo: ${{ needs.prepare.outputs.release_repo }}
+      mode: ${{ needs.prepare.outputs.mode }}
+      date: ${{ needs.prepare.outputs.date }}
+      has_pre: ${{ matrix.has_pre }}
+      pre: ${{ toJSON(matrix.pre) }}
+      build: ${{ toJSON(matrix.build) }}
+      has_post: ${{ matrix.has_post }}
+      post: ${{ toJSON(matrix.post) }}

@@ -1,0 +1,17 @@
+---
+name: Log in to GHCR
+description: Pass the job token to Podman over standard input.
+inputs:
+  token:
+    description: Token with the package permissions of the calling job.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Log in to GHCR
+      shell: bash
+      env:
+        GHCR_TOKEN: ${{ inputs.token }}
+      run: |
+        printf '%s' "$GHCR_TOKEN" |
+          podman login ghcr.io --username "$GITHUB_ACTOR" --password-stdin

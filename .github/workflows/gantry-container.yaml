@@ -1,0 +1,105 @@
+---
+name: Container source pipeline
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+      date:
+        type: string
+        required: true
+      has_pre:
+        type: boolean
+        required: true
+      pre:
+        type: string
+        required: true
+      build:
+        type: string
+        required: true
+      has_post:
+        type: boolean
+        required: true
+      post:
+        type: string
+        required: true
+permissions: {}
+env:
+  GANTRY_MODE: ${{ inputs.mode }}
+  GANTRY_DATE: ${{ inputs.date }}
+jobs:
+  pre:
+    if: inputs.has_pre
+    uses: ./.github/workflows/gantry-pre.yaml
+    permissions:
+      contents: read
+    with:
+      jobs: ${{ inputs.pre }}
+      mode: ${{ inputs.mode }}
+      date: ${{ inputs.date }}
+  build:
+    needs: pre
+    if: ${{ !cancelled() && (needs.pre.result == 'success' ||
+      (!inputs.has_pre && needs.pre.result == 'skipped')) }}
+    name: ${{ fromJSON(inputs.build).name }}
+    runs-on: ${{ fromJSON(inputs.build).runner }}
+    timeout-minutes: ${{ fromJSON(inputs.build).timeout }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GANTRY_SOURCES: ${{ fromJSON(inputs.build).source }}
+      GANTRY_TARGET: ${{ fromJSON(inputs.build).target }}
+      GANTRY_VERSION_SUFFIX: ${{ format('{0}.{1}', github.run_number,
+        github.run_attempt) }}
+    outputs:
+      suffix: ${{ steps.published.outputs.suffix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gantry
+        with:
+          podman: "true"
+      - name: Build container images
+        run: gantry build
+      - uses: ./.github/actions/login-ghcr
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish container images
+        id: published
+        shell: bash
+        run: |
+          gantry push
+          printf 'suffix=%s\n' "$GANTRY_VERSION_SUFFIX" >> "$GITHUB_OUTPUT"
+  post:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.has_post }}
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.post) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      GANTRY_SOURCE: ${{ matrix.source }}
+      GANTRY_TARGET: ${{ matrix.target }}
+      GANTRY_VERSION_SUFFIX: ${{ needs.build.outputs.suffix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gantry
+        with:
+          podman: "true"
+      - uses: ./.github/actions/login-ghcr
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test the published container image
+        run: gantry test

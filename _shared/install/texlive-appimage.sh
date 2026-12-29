@@ -8,10 +8,10 @@ set -euo pipefail
 # Builds AppImage for texlive-* tags.
 # Runs inside the texlive-myminimal container (or any derivative).
 # All TeX Live files are already present at /usr/local/texlive.
-# Usage: TAG=texlive-myminimal IMAGE_VER=003 build-appimage.sh
+# Usage: GANTRY_SOURCE=texlive-myminimal GANTRY_VERSION=003 build-appimage.sh
 # Requires appimagetool at /usr/local/bin/appimagetool.AppImage
-: "${TAG:?TAG environment variable must be set (e.g., texlive-myminimal)}"
-: "${IMAGE_VER:?IMAGE_VER environment variable must be set (e.g., 003)}"
+: "${GANTRY_SOURCE:?GANTRY_SOURCE must be set (e.g., texlive-myminimal)}"
+: "${GANTRY_VERSION:?GANTRY_VERSION must be set (e.g., 003)}"
 APPIMAGETOOL='/usr/local/bin/appimagetool.AppImage'
 # Install tools required by appimagetool that are not in the texlive image,
 # and download appimagetool itself
@@ -25,7 +25,7 @@ if [[ ! -x "${APPIMAGETOOL}" ]]; then
 download/appimagetool-$(uname -m).AppImage"
   chmod +x "${APPIMAGETOOL}"
 fi
-APP_NAME="${TAG}-${IMAGE_VER}"
+APP_NAME="${GANTRY_SOURCE}-${GANTRY_VERSION}"
 APPDIR="/tmp/${APP_NAME}.AppDir"
 rm -rf "${APPDIR}"
 # Detect texlive year directory (e.g. 2024)

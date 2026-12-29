@@ -13,67 +13,42 @@ concurrency:
   cancel-in-progress: true
 permissions: {}
 jobs:
-  matrix:
-    name: define matrix
+  prepare:
+    if: github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    permissions:
+      contents: read
     outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
+      containers: ${{ steps.matrix.outputs.containers }}
+      has_containers: ${{ steps.matrix.outputs.has_containers }}
+      mode: ${{ steps.matrix.outputs.mode }}
+      date: ${{ steps.matrix.outputs.date }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          submodules: true
           persist-credentials: false
-      - name: define matrix
+      - uses: ./.github/actions/gantry-matrix
         id: matrix
-        env:
-          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          source _shared/_all/matrix.sh
-          echo "matrix=${PKG_MATRIX}" >> "${GITHUB_OUTPUT}"
   containers:
-    name: "${{ matrix.kind }} ${{ matrix.tag }}"
-    needs: matrix
-    if: needs.matrix.outputs.matrix != '{"include":[]}'
+    needs: prepare
+    if: needs.prepare.outputs.has_containers == 'true'
+    name: ${{ matrix.source }}
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
-    timeout-minutes: 22
-    runs-on: ubuntu-24.04
-    permissions:
-      packages: write
-    env:
-      VERSION_SUFFIX: ${{ format('{0}.{1}', github.run_number, github.run_attempt) }}
-      PUBLISH_MODE: "${{ github.event_name == 'schedule' && 'schedule' ||
-        github.event_name == 'push' && 'release' || github.event_name == 'pull_request' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.pull_request.user.login != 'dependabot[bot]' && 'dev' || 'skip' }}"
-    steps:
-      - name: checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-          submodules: recursive
-          persist-credentials: false
-      - name: build and test images
-        env:
-          MATRIX_TAG: ${{ matrix.tag }}
-        run: |
-          sudo ./podman.sh
-          MANUAL_IMAGES_DIRS="${MATRIX_TAG}/" _shared/_all/build.sh
-      - name: push images
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MATRIX_TAG: ${{ matrix.tag }}
-          MATRIX_KIND: ${{ matrix.kind }}
-        run: |
-          if [[ "${MATRIX_KIND}" == 'img' ]]; then
-            echo 'logging in to ghcr for container package'
-            printf '%s' "${NODE_AUTH_TOKEN}" |
-              podman login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
-          else
-            echo 'skipping ghcr login for npm package'
-          fi
-          MANUAL_IMAGES_DIRS="${MATRIX_TAG}/" _shared/_all/push.sh
+      matrix: ${{ fromJSON(needs.prepare.outputs.containers) }}
+    uses: ./.github/workflows/gantry-container.yaml
+    with:
+      mode: ${{ needs.prepare.outputs.mode }}
+      date: ${{ needs.prepare.outputs.date }}
+      has_pre: ${{ matrix.has_pre }}
+      pre: ${{ toJSON(matrix.pre) }}
+      build: ${{ toJSON(matrix.build) }}
+      has_post: ${{ matrix.has_post }}
+      post: ${{ toJSON(matrix.post) }}

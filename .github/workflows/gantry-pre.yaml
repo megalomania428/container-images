@@ -1,0 +1,53 @@
+---
+name: Source tests before build
+on:
+  workflow_call:
+    inputs:
+      jobs:
+        type: string
+        required: true
+      mode:
+        type: string
+        required: true
+      date:
+        type: string
+        required: true
+      appimage:
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.jobs) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    permissions:
+      contents: read
+    env:
+      GANTRY_MODE: ${{ inputs.mode }}
+      GANTRY_DATE: ${{ inputs.date }}
+      GANTRY_TARGET: ${{ matrix.target }}
+      GANTRY_VERSION_SUFFIX: ${{ format('{0}.{1}', github.run_number,
+        github.run_attempt) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gantry
+        with:
+          podman: "true"
+      - name: Build the test stage
+        if: matrix.stage
+        env:
+          GANTRY_SOURCES: ${{ matrix.source }}
+          GANTRY_APPIMAGE: ${{ inputs.appimage && '1' || '0' }}
+        run: gantry build
+      - name: Run test steps
+        if: ${{ !matrix.stage }}
+        env:
+          GANTRY_SOURCE: ${{ matrix.source }}
+        run: gantry test

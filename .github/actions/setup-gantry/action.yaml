@@ -1,0 +1,26 @@
+---
+name: Set up gantry
+description: Build the repository's copy of gantry and optionally install Podman.
+inputs:
+  podman:
+    description: Install the Podman runtime for a build or test job.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        cache: false
+        check-latest: false
+        go-version-file: golang/go.mod
+    - name: Build gantry
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/gantry-bin"
+        go -C golang build -o "$RUNNER_TEMP/gantry-bin/gantry" ./cmd/gantry
+        printf '%s\n' "$RUNNER_TEMP/gantry-bin" >> "$GITHUB_PATH"
+    - name: Install Podman
+      if: inputs.podman == 'true'
+      shell: bash
+      run: sudo ./podman.sh

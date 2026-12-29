@@ -1,0 +1,110 @@
+---
+name: AppImage source pipeline
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+      date:
+        type: string
+        required: true
+      has_pre:
+        type: boolean
+        required: true
+      pre:
+        type: string
+        required: true
+      build:
+        type: string
+        required: true
+      has_post:
+        type: boolean
+        required: true
+      post:
+        type: string
+        required: true
+      release_id:
+        type: string
+        required: true
+      release_repo:
+        type: string
+        required: true
+permissions: {}
+env:
+  GANTRY_MODE: ${{ inputs.mode }}
+  GANTRY_DATE: ${{ inputs.date }}
+  GANTRY_VERSION_SUFFIX: ${{ format('{0}.{1}', github.run_number, github.run_attempt) }}
+jobs:
+  pre:
+    if: inputs.has_pre
+    uses: ./.github/workflows/gantry-pre.yaml
+    permissions:
+      contents: read
+    with:
+      jobs: ${{ inputs.pre }}
+      mode: ${{ inputs.mode }}
+      date: ${{ inputs.date }}
+      appimage: true
+  build:
+    needs: pre
+    if: ${{ !cancelled() && (needs.pre.result == 'success' ||
+      (!inputs.has_pre && needs.pre.result == 'skipped')) }}
+    name: ${{ fromJSON(inputs.build).name }}
+    runs-on: ${{ fromJSON(inputs.build).runner }}
+    timeout-minutes: ${{ fromJSON(inputs.build).timeout }}
+    permissions:
+      contents: write
+    outputs:
+      appimage_asset: ${{ steps.pack.outputs.appimage_asset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gantry
+        with:
+          podman: "true"
+      - name: Build the AppImage packer image
+        env:
+          GANTRY_SOURCES: ${{ fromJSON(inputs.build).source }}
+          GANTRY_TARGET: ${{ fromJSON(inputs.build).target }}
+          GANTRY_APPIMAGE: "1"
+        run: gantry build
+      - name: Pack and upload the AppImage
+        id: pack
+        env:
+          GANTRY_SOURCE: ${{ fromJSON(inputs.build).source }}
+          GANTRY_RELEASE_ID: ${{ inputs.release_id }}
+          GANTRY_RELEASE_REPO: ${{ inputs.release_repo }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gantry appimage
+  post:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.has_post &&
+      (github.event_name == 'pull_request' || github.event_name == 'schedule') }}
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.post) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gantry
+        with:
+          podman: "true"
+      - name: Test the AppImage from the draft
+        env:
+          GANTRY_SOURCE: ${{ matrix.source }}
+          GANTRY_TARGET: ${{ matrix.target }}
+          GANTRY_RELEASE_ID: ${{ inputs.release_id }}
+          GANTRY_RELEASE_REPO: ${{ inputs.release_repo }}
+          GANTRY_APPIMAGE_ASSET: ${{ needs.build.outputs.appimage_asset }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gantry test-appimage

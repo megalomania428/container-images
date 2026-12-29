@@ -26,16 +26,22 @@ func fixture() map[string]string {
 		"sources/beta/build.yaml": "version: '1'\n" +
 			"assets: [{asset: '_shared/install/app.sh:_shared/app.sh', when: appimage}]\n" +
 			"appimage: {image: i, script: beta/pack.sh}\n" +
-			"tests:\n  pre: {stage: test, jobs: [{name: lint, stage: lint, timeout: 5}]}\n" +
+			"upstream: [{url: 'https://example.test/fixture', ref: master}]\n" +
+			"tests:\n  pre:\n    stage: test\n    jobs:\n" +
+			"      - {name: lint, stage: lint, timeout: 5}\n" +
+			"      - {name: steps, image: i, steps: ['bash _shared/test/lint.sh']}\n" +
 			"  post:\n    steps: ['true']\n    jobs:\n" +
-			"      - {name: app, appimage: true, steps: ['true'], runner: ubuntu-26.04}\n",
+			"      - name: app\n        appimage: true\n        runner: ubuntu-26.04\n" +
+			"        steps: ['bash _shared/test/app.sh']\n",
 		"sources/zeta/build.yaml": "version: '1'\ncontainer: false\n" +
 			"appimage: {image: i, script: zeta.sh}\n" +
-			"tests: {pre: {stage: test}, post: {appimage: true, steps: ['true']}}\n",
+			"tests:\n  pre: {stage: test}\n" +
+			"  post: {appimage: true, steps: ['bash _shared/test/zeta.sh']}\n",
 		"sources/gamma/build.yaml": "version: '1'\ninclude: [outer]\n" +
 			"profile: {git_config: _shared/profile/config}\n",
 		"_shared/recipes/outer.yaml": "include: [inner]\n",
-		"_shared/recipes/inner.yaml": "python: 3.14.8\n",
+		"_shared/recipes/inner.yaml": "python: 3.14.8\n" +
+			"tests: {post: {steps: ['bash _shared/test/check.sh']}}\n",
 		"sources/delta/build.yaml": "version: '1'\nassets:\n" +
 			"  - _shared/install/delta/:_shared/files\n" +
 			"  - _shared/install/tools.sh:_shared/tools.sh\n",
@@ -176,6 +182,11 @@ func TestSelector_Select(t *testing.T) {
 		{"fragment", diff(pull, "_shared/recipes/outer.yaml"), "gamma", ""},
 		{"nested fragment", diff(pull, "_shared/recipes/inner.yaml"), "gamma", ""},
 		{"unused fragment", diff(pull, "_shared/recipes/other.yaml"), "", ""},
+		{"step in named pre job", diff(pull, "_shared/test/lint.sh"), "beta", "beta"},
+		{"step in AppImage post job", diff(pull, "_shared/test/app.sh"), "beta", "beta"},
+		{"step in AppImage-only source", diff(pull, "_shared/test/zeta.sh"), "", "zeta"},
+		{"step in nested fragment", diff(pull, "_shared/test/check.sh"), "gamma", ""},
+		{"unmentioned test script", diff(pull, "_shared/test/check.sh.bak"), "", ""},
 		{"profile config", diff(pull, "_shared/profile/config"), "gamma", ""},
 		{"AppImage script", diff(pull, "_shared/install/zeta.sh"), "", "zeta"},
 		{"asset of the AppImage variant", diff(pull, "_shared/install/app.sh"), "beta",
@@ -361,15 +372,19 @@ func TestNewMatrices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	job := func(source, target, name, runner, timeout string) string {
-		return `{"source":"` + source + `","target":"` + target + `","name":"` + name +
-			`","runner":"` + runner + `","timeout":` + timeout + `}`
+	job := func(source, target, name, runner, timeout string, stage bool) string {
+		payload := `{"source":"` + source + `","target":"` + target + `","name":"` + name +
+			`","runner":"` + runner + `","timeout":` + timeout
+		if stage {
+			payload += `,"stage":true`
+		}
+		return payload + `}`
 	}
 	build := func(source, name string) string {
-		return job(source, "build", name, "ubuntu-24.04", "22")
+		return job(source, "build", name, "ubuntu-24.04", "22", false)
 	}
-	test := func(source, target string) string {
-		return job(source, target, target, "ubuntu-24.04", "22")
+	test := func(source, target string, stage bool) string {
+		return job(source, target, target, "ubuntu-24.04", "22", stage)
 	}
 	chain := func(source, pre, build, post string) string {
 		list := func(kind, jobs string) string {
@@ -388,14 +403,15 @@ func TestNewMatrices(t *testing.T) {
 	}{
 		{"tests", true, []string{
 			chain("alpha", "", build("alpha", "build"), ""),
-			chain("beta", test("beta", "pre")+","+
-				job("beta", "pre-lint", "pre-lint", "ubuntu-24.04", "5"),
-				build("beta", "build"), test("beta", "post")),
+			chain("beta", test("beta", "pre", true)+","+
+				job("beta", "pre-lint", "pre-lint", "ubuntu-24.04", "5", true)+","+
+				test("beta", "pre-steps", false),
+				build("beta", "build"), test("beta", "post", false)),
 		}, []string{
 			chain("beta", "", build("beta", "appimage"),
-				job("beta", "post-app", "post-app", "ubuntu-26.04", "22")),
-			chain("zeta", test("zeta", "pre"), build("zeta", "appimage"),
-				test("zeta", "post")),
+				job("beta", "post-app", "post-app", "ubuntu-26.04", "22", false)),
+			chain("zeta", test("zeta", "pre", true), build("zeta", "appimage"),
+				test("zeta", "post", false)),
 		}},
 		{"no tests", false, []string{
 			chain("alpha", "", build("alpha", "build"), ""),

@@ -24,6 +24,7 @@ type Job struct {
 	Name    string `json:"name"`
 	Runner  string `json:"runner"`
 	Timeout int    `json:"timeout"`
+	Stage   bool   `json:"stage,omitempty"`
 }
 
 // Jobs is the matrix of parallel jobs.
@@ -65,7 +66,8 @@ func NewMatrices(recipes []*manifest.Recipe, tests bool) Matrices {
 		appImage := pipeline(r.Name, "appimage")
 		if tests {
 			for _, test := range r.Jobs {
-				job := Job{r.Name, test.Name, test.Name, test.Runner, test.Timeout}
+				job := Job{r.Name, test.Name, test.Name, test.Runner, test.Timeout,
+					test.Stage != ""}
 				switch {
 				case strings.HasPrefix(test.Name, manifest.JobPre) && *r.Container:
 					container.Pre = container.Pre.with(job)
@@ -89,7 +91,7 @@ func NewMatrices(recipes []*manifest.Recipe, tests bool) Matrices {
 }
 func pipeline(source, name string) Pipeline {
 	return Pipeline{Source: source,
-		Build: Job{source, "build", name, buildRunner, buildTimeout}}
+		Build: Job{source, "build", name, buildRunner, buildTimeout, false}}
 }
 func (j *Jobs) with(job Job) *Jobs {
 	if j == nil {

@@ -49,12 +49,17 @@ func OutputPath(root string, recipe *manifest.Recipe) string {
 func Build(ctx context.Context, root string, recipe *manifest.Recipe, env *images.Env,
 	runner *run.Runner) (string, error) {
 	path := OutputPath(root, recipe)
-	args := []string{"run", "--log-driver=none", "--rm", "--device", "/dev/fuse",
-		"--cap-add", "SYS_ADMIN", "-v", root + ":/workspace:ro",
-		"-v", filepath.Dir(path) + ":/output:z", "--workdir", "/workspace",
-		"-e", "TAG=" + recipe.Name, "-e", "IMAGE_VER=" + recipe.Version,
-		"-e", "PYENV_VERSION_PYTHON=" + cmp.Or(recipe.Python, env.PyenvVersion),
-		recipe.AppImage.Image, "bash", "/workspace/_shared/install/" + recipe.AppImage.Script}
+	args := []string{"run", "--log-driver=none", "--rm"}
+	if os.Getenv("GITHUB_ACTIONS") == "true" {
+		// The build in this job already owns the tag, even for a registry ref.
+		args = append(args, "--pull=never")
+	}
+	args = append(args, "--device", "/dev/fuse", "--cap-add", "SYS_ADMIN",
+		"-v", root+":/workspace:ro", "-v", filepath.Dir(path)+":/output:z",
+		"--workdir", "/workspace", "-e", "GANTRY_SOURCE="+recipe.Name,
+		"-e", "GANTRY_VERSION="+recipe.Version,
+		"-e", "GANTRY_PYENV_VERSION="+cmp.Or(recipe.Python, env.PyenvVersion),
+		recipe.AppImage.Image, "bash", "/workspace/_shared/install/"+recipe.AppImage.Script)
 	if runner.DryRun {
 		return path, runner.Run(ctx, run.Command{Name: "podman", Args: args, Dir: root})
 	}
