@@ -4,7 +4,6 @@ assets:
   - _shared/sudoers:_shared/sudoers
   - _shared/prepare2check.sh:_shared/prepare2check.sh
   - _shared/install/docker.sh:_shared/docker.sh
-  - _shared/test/systemd/test.sh:_shared/test.sh
   - asset: podman.sh:_shared/podman.sh
     when: container
 file: _shared/Dockerfile
@@ -27,4 +26,4 @@ tests:
   post:
     image: docker-${TAG}
     steps:
-      - 'source _shared/test/systemd/test.sh; exit "${TEST_RESULT:-1}"'
+      - bash _shared/test/systemd/check.sh

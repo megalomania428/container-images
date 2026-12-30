@@ -1,5 +1,6 @@
 ---
 version: "000"
+# Google publishes build-tools for Linux x86_64 only.
 platform: linux/amd64
 build_args_env:
   - ANDROID_SDK_REPOSITORY

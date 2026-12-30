@@ -47,10 +47,6 @@ jobs:
           go -C golang test -race -count=1 -timeout=300s ./...
       - name: gantry check
         run: go -C golang run ./cmd/gantry check
-      - name: run define-matrix tests
-        run: _shared/test/jobs/github-matrix.sh
-      - name: run checkout_upstream tests
-        run: _shared/test/jobs/checkout-upstream.sh
       - name: run coding helper tests
         run: |
           _shared/test/coding/seccomp.sh

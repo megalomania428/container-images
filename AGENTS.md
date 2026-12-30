@@ -36,7 +36,7 @@ For each new or regenerated patch N, run from the project repository root with a
 ```bash
 NAME='<source name>'
 UP='/workspace/github/<repo>'
-REF='<pinned upstream ref from the source configuration>'
+REF='<upstream ref in build.yaml for the selected clone>'
 PATCH="${PWD}/sources/${NAME}/patches/00N-description.patch"
 ```
 
@@ -109,20 +109,20 @@ PATCH="${PWD}/sources/${NAME}/patches/00N-description.patch"
 - Paths inside the patch must be `a/<relative-path>` / `b/<relative-path>` so that `patch -p1` strips exactly one path component and lands in the right place.
 - Test the patched tree after applying all patches to confirm nothing is broken.
 
+## Gantry and recipes
+
+Run `gantry check` from the repository root after changing a recipe. The CLI lives in `golang/`; the root README describes local builds, tests, and publication.
+
+Each source has `sources/<name>/build.yaml`. Declare shared settings as fragments in `_shared/recipes/` and use `include` in the sources that need them. Keep pins, context preparation, build options, and test jobs in the recipe rather than adding source-specific cases to gantry.
+
 ## AppImage-only sources
 
-`CONTAINER_IMAGE=0` in `vars.sh` marks a source built only for its AppImage (`APP_IMAGE=1`): `matrix.sh` keeps it out of `PKG_MATRIX` and `push.sh` skips it, while `build.sh` still builds the image the AppImage is packed in. Only `0` and the default `1` are valid, and npm sources cannot use `0`.
+Use `container: false` and an `appimage` section in `build.yaml`. Gantry builds the packaging image for AppImage jobs, but does not publish that source as a container image.
 
-## npm sources
+## Test jobs of recipes
 
-`NPM_PACKAGE` distinguishes an npm source from a container source. npm source `vars.sh` declares `UPSTREAM_URL` and `UPSTREAM_VER` for the pinned checkout, `PATCHSET` as a non-negative patchset number, and `NPM_CHECKS` as the allowed commands run before the one explicit build.
-
-`PUBLISH_MODE=release` uses `<upstream>-p<PATCHSET>` and falls back to `<upstream>-p<PATCHSET>-<UTC_DATE>-<VERSION_SUFFIX>`; `schedule` publishes the dated version directly; `dev` uses `<upstream>-p<PATCHSET>-dev.<VERSION_SUFFIX>`; and `skip` builds without creating or publishing an archive.
-
-During the automated build/publish pipeline, upstream is checked out in `sources/<name>/_shared/upstream`; tarballs are stored in `sources/<name>/_shared/npm-artifacts`. These pipeline paths are not manual patch worktrees; manual patch development follows the worktree rules above. Build compiles before a token is available, while push only uploads the prepared tarballs.
-
-`_shared/npm/lib.sh`, `cont-prepare.sh`, and `cont-publish.sh` provide the shared npm implementation. Changes below `_shared/npm/` select all npm sources but do not select ordinary containers.
-
-`ghcr.io/raven428/node-builder:latest` was created by the preceding task, is used with Podman's pull-if-missing policy, and is intentionally not added to `DEPENDS`.
-
-Add an npm package with a new `sources/<name>/vars.sh`, patches, and README; do not add package-specific branches to `_shared/_all/*`.
+- Use `tests.pre` for checks before the build. A job builds a Dockerfile `stage` or runs `steps` in its declared `image` after checkout and patches.
+- Use `tests.post` for checks on the built output. A container job gets `GANTRY_IMAGE` for the main or an extra image. An AppImage job sets `appimage: true` and gets `GANTRY_APPIMAGE_FILE`.
+- Each section can have a main job and named `jobs`. Jobs in a section run in parallel in CI; steps within a job run in order and a nonzero exit fails the job.
+- A build waits for its pre jobs. For a source publishing both formats, pre runs only in the container chain. Post jobs run after publication in their own chain and test that build's output.
+- Keep dependent steps in one job and use distinct resources in parallel jobs. Steps run from the repository root; `GANTRY_SOURCE_DIR` identifies the source in container test steps.

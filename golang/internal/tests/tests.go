@@ -116,13 +116,6 @@ func post(ctx context.Context, runner *run.Runner, root string, env *images.Env,
 			return fmt.Errorf("pull %q: %w", ref, err)
 		}
 	}
-	// The old test scripts assemble the full reference from three variables.
-	registry := env.Registry
-	if env.Mode == images.ModeSkip {
-		registry = "localhost" // DevSkim: ignore DS162092
-	}
-	tag := ref[strings.LastIndexByte(ref, ':')+1:]
-	vars = append(vars, "GANTRY_IMAGE="+ref, "TARGET_REGISTRY="+registry,
-		"TAG="+job.Image, "IMAGE_VER="+tag, "IMAGE_DIR=sources/"+recipe.Name)
+	vars = append(vars, "GANTRY_IMAGE="+ref)
 	return runner.Steps(ctx, root, vars, job.Steps)
 }

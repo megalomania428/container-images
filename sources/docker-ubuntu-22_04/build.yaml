@@ -2,7 +2,6 @@
 version: "001"
 assets:
   - "_shared/install/docker.sh:_shared/install/docker.sh"
-  - "_shared/test/systemd/test.sh:_shared/test/systemd/test.sh"
 tests:
   post:
     steps:

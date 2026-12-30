@@ -2,7 +2,9 @@
 <!-- markdownlint-disable MD013 -->
 # RSSHub container
 
-[DIYgod/RSSHub](https://github.com/DIYgod/RSSHub) built by its own upstream `Dockerfile` without overriding its build arguments: the same variant as the upstream `latest` image, without a bundled Chromium. Upstream is pinned in `vars.sh` to the tag `v2026.11.17-8661.cf95739` together with its full commit, and a moved tag fails the build. The tag is cloned with depth 1, since the upstream `Dockerfile` copies `.git` into the image to report the commit hash.
+[DIYgod/RSSHub](https://github.com/DIYgod/RSSHub) built by its own upstream `Dockerfile` without overriding its build arguments: the same variant as the upstream `latest` image, without a bundled Chromium.
+
+Upstream is pinned in `build.yaml` to the tag `v2026.11.17-8661.cf95739` together with its full commit, and a moved tag fails the build. The tag is cloned with depth 1, since the upstream `Dockerfile` copies `.git` into the image to report the commit hash.
 
 The container listens on port `1200`; the upstream health check endpoint is `/healthz`.
 
@@ -80,4 +82,4 @@ Known limitations:
 
 ## Image test
 
-`test/test.sh` is the `IMAGE_TEST` of the recipe. It runs `test/smoke.sh`, which starts the GraphQL mock `test/graphql-mock.mjs` with the built image on an internal Podman network without a way out, starts RSSHub on the same network with a dummy token and the mock as `GITHUB_RELEASES_GRAPHQL_URL`, and requests the route in its forms through `curl` inside the container.
+The recipe post job runs `test/smoke.sh`, which starts the GraphQL mock `test/graphql-mock.mjs` with the built image on an internal Podman network without a way out, starts RSSHub on the same network with a dummy token and the mock as `GITHUB_RELEASES_GRAPHQL_URL`, and requests the route in its forms through `curl` inside the container.

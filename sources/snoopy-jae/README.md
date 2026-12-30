@@ -2,7 +2,7 @@
 <!-- markdownlint-disable MD013 -->
 # SearXNG MCP server
 
-MCP server [jae-jae/searxng-mul-mcp](https://github.com/jae-jae/searxng-mul-mcp) providing the `search` tool over a SearXNG instance. Upstream is pinned to `a3881c7` in `vars.sh`; patches from `patches/` are applied in filename order and the image is built by the upstream `Dockerfile`. The image entrypoint runs the Streamable HTTP transport on `0.0.0.0:3000` with the MCP endpoint `/mcp` and the health check `/health`.
+MCP server [jae-jae/searxng-mul-mcp](https://github.com/jae-jae/searxng-mul-mcp) providing the `search` tool over a SearXNG instance. Upstream is pinned to `a3881c7` in `build.yaml`; patches from `patches/` are applied in filename order and the image is built by the upstream `Dockerfile`. The image entrypoint runs the Streamable HTTP transport on `0.0.0.0:3000` with the MCP endpoint `/mcp` and the health check `/health`.
 
 ## Environment variables
 

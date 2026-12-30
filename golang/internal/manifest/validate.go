@@ -38,7 +38,8 @@ func badField(file string) func(field, why string) error {
 	}
 }
 
-// validate checks the recipe and fills the defaults of the shell builder.
+// validate checks the recipe and fills the omitted container, single upstream dir,
+// profile, context, patches dir and test job settings.
 func (r *Recipe) validate(bad func(field, why string) error) error {
 	if !sourceName.MatchString(r.Name) {
 		return bad("name", "the source directory must be lowercase like ansible-06")
@@ -257,8 +258,7 @@ func (r *Recipe) variantSuffix() string {
 	return r.AppImage.Variant.TagSuffix
 }
 
-// parse splits the line the way stage_shared_assets does: the source ends at the
-// first colon and a missing destination mirrors the source.
+// parse splits the asset at the first colon. A missing destination mirrors the source.
 func (a *Asset) parse() string {
 	source, dest, _ := strings.Cut(a.line, ":")
 	source = strings.TrimPrefix(source, "./")

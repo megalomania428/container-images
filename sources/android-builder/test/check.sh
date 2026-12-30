@@ -2,7 +2,7 @@
 set -ueo pipefail
 # cspell:ignore jbrsdk cmdline sdkmanager apksigner zipalign aapt keyout pkcs topk nocrypt
 # cspell:ignore outform xmlns javac newkey
-# Offline smoke test of the image, fed to bash in a container by test.sh.
+# The recipe feeds this script to Bash in the container for an offline smoke test.
 expect() {
   if [[ "$2" != "$3" ]]; then
     printf '%s:\n%s\nexpected:\n%s\n' "$1" "$2" "$3" >&2

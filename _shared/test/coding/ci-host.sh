@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # cspell:ignore crun subgid subgids subuid subuids
-# Prepares a GitHub Actions runner for outer.sh; test.sh runs it only in CI with the
-# same XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS as outer.sh.
+# The recipe prepares the Actions runner with the same user bus as outer.sh.
 set -ueo pipefail
 # openssh-client provides ssh-keyscan for the published SSH port checks
 sudo apt-get install -y --no-install-recommends crun jq openssh-client

@@ -2,14 +2,14 @@
 <!-- markdownlint-disable MD013 -->
 # PostgreSQL 17 AppImage
 
-`postgres17-debian13-<IMAGE_VER>.AppImage` from the AppImage releases holds the server and client programs of PostgreSQL 17 from the Debian 13 packages `postgresql-17` and `postgresql-client-17`, together with the libraries they need. The source publishes no container image (`CONTAINER_IMAGE=0`): its image only packs the AppImage. The Debian cluster layer – `pg_wrapper`, `pg_ctlcluster`, `/etc/postgresql` – is not included.
+`postgres17-debian13-<IMAGE_VER>.AppImage` from the AppImage releases holds the server and client programs of PostgreSQL 17 from the Debian 13 packages `postgresql-17` and `postgresql-client-17`, together with the libraries they need. The source publishes no container image (`container: false` in `build.yaml`): its image only packs the AppImage. The Debian cluster layer – `pg_wrapper`, `pg_ctlcluster`, `/etc/postgresql` – is not included.
 
 ## Host requirements
 
 - glibc 2.41 or newer and `libstdc++`/`libgcc_s` not older than in Debian 13 (GCC 14): these libraries always come from the host, ICU of PostgreSQL needs `libstdc++` even without JIT.
 - Time zones come from the host `/usr/share/zoneinfo` (Debian builds PostgreSQL with `--with-system-tzdata`), so the host needs `tzdata`.
 - Modules loaded at run time – PAM, Kerberos and SASL plugins, OpenSSL providers, `gconv` – come from the host as well: authentication by PAM, GSSAPI and LDAP with SASL depends on host libraries.
-- JIT is cut out: `pg_jit_available()` returns `false`. `PG_JIT=1` in `vars.sh` brings back `llvmjit` and `libLLVM`.
+- JIT is cut out: `pg_jit_available()` returns `false`. Setting `params.PG_JIT` to `'1'` in `build.yaml` brings back `llvmjit` and `libLLVM`.
 
 ## Programs
 

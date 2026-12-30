@@ -131,7 +131,7 @@ while read -r layer; do
   fi
 done <<<"${layers}"
 rm -rf -- "${work}/image" "${work}/layer.list"
-podman run --rm -i --user 0 --entrypoint /bin/bash "${image}" -ec '
+podman run --pull=never --rm -i --user 0 --entrypoint /bin/bash "${image}" -ec '
   cat >/tmp/entrypoint.sh
   for path in /etc/machine-id /var/lib/dbus/machine-id; do
     if [[ -e ${path} || -L ${path} ]]; then
@@ -168,11 +168,11 @@ profile="$(jq -r '.host.security.seccompProfilePath' <<<"${host_info}")"
   echo "cannot read host seccomp profile: ${profile}" >&2
   exit 1
 }
-podman --runtime=crun --cgroup-manager=systemd run --rm -i --user 0 \
+podman --runtime=crun --cgroup-manager=systemd run --pull=never --rm -i --user 0 \
   --entrypoint /usr/local/bin/coding-seccomp "${image}" \
   <"${profile}" >"${work}/seccomp.json"
 for map in subuid subgid; do
-  podman --runtime=crun --cgroup-manager=systemd run --rm --user 0 \
+  podman --runtime=crun --cgroup-manager=systemd run --pull=never --rm --user 0 \
     --entrypoint /bin/sed "${image}" '/^root:/d' "/etc/${map}" >"${work}/${map}"
   echo "root:${root_start}:${root_count}" >>"${work}/${map}"
   chmod 644 "${work}/${map}"
@@ -210,7 +210,8 @@ start_outer() {
   local ready=0
   local publish_address=127.0.0.1::22 # DevSkim: ignore DS162092
   shift
-  podman --runtime=crun --cgroup-manager=systemd run -d --name "${container}" \
+  podman --runtime=crun --cgroup-manager=systemd run --pull=never -d \
+    --name "${container}" \
     --hostname=coding-outer --network=pasta --ipc=private --publish "${publish_address}" \
     --cap-drop=SYS_ADMIN --cap-drop=NET_ADMIN --group-add=keep-groups \
     --security-opt='unmask=/proc/*' --security-opt="seccomp=${work}/seccomp.json" \

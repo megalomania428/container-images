@@ -5,7 +5,6 @@ assets:
   - "_shared/install/coder.sh:_shared/install/coder.sh"
   - "_shared/install/coding-seccomp.sh:_shared/install/coding-seccomp.sh"
   - "_shared/test/coding/:_shared/test/coding"
-  - "_shared/install/profile.sh:_shared/install/profile.sh"
   - "_shared/install/debian/13/podman.sh:_shared/podman.sh"
   - "_shared/sudoers:_shared/sudoers"
 profile:
@@ -21,4 +20,4 @@ tests:
         if [[ ${GITHUB_ACTIONS:-} == 'true' ]]; then
           bash _shared/test/coding/ci-host.sh
         fi
-        bash sources/vibeco-debian13/test/pull-never.sh
+        bash _shared/test/coding/outer.sh "${GANTRY_IMAGE}"

@@ -4,7 +4,7 @@ set -ueo pipefail
 # cspell:ignore tauri nsdialogs nsisdl rstrtmgr propkey wordfunc strfunc filefunc
 # cspell:ignore gnupghome linuxdeploy libwebkit rustfmt clippy profdata sysroot rustlib
 # cspell:ignore p7zip
-# Offline smoke test of the image, fed to bash in a container by test.sh.
+# The recipe feeds this script to Bash in the container for an offline smoke test.
 rustc --version | grep '^rustc 1\.99\.1 '
 rustup target list --installed | grep -x 'x86_64-pc-windows-msvc'
 cargo fmt --version

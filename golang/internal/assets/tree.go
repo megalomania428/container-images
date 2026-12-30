@@ -184,7 +184,8 @@ func (t *tree) asset(ctx context.Context, a manifest.Asset) error {
 	return nil
 }
 
-// glob expands the pattern as the shell builder did, which no Go package does.
+// glob asks Bash for nullglob and globstar, which path.Match and fs.Glob lack: **
+// spans directories, and a pattern without matches expands to nothing.
 func (t *tree) glob(ctx context.Context, a manifest.Asset) ([]string, error) {
 	pattern := a.Source
 	if a.Kind == manifest.AssetGlobDirs {

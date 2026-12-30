@@ -42,7 +42,7 @@ type Recipe struct {
 	Checks []Check           `yaml:"checks"`
 	// Version is the IMAGE_VER of the image and AppImage tags.
 	Version string `yaml:"version"`
-	// Container publishes the image; it defaults to true, as CONTAINER_IMAGE.
+	// Container controls image publication and defaults to true.
 	Container *bool `yaml:"container"`
 	// Depends lists sources built before this one.
 	Depends []string `yaml:"depends"`

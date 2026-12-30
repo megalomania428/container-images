@@ -2,7 +2,7 @@
 <!-- markdownlint-disable MD013 -->
 # Radarr container built from source
 
-The image follows [linuxserver/docker-radarr](https://github.com/linuxserver/docker-radarr), but compiles Radarr from source instead of downloading its archive. Both upstreams are pinned to a tag and its full commit in `vars.sh`; a moved tag fails the build.
+The image follows [linuxserver/docker-radarr](https://github.com/linuxserver/docker-radarr), but compiles Radarr from source instead of downloading its archive. Both upstreams are pinned to a tag and its full commit in `build.yaml`; a moved tag fails the build.
 
 - `linuxserver/docker-radarr`: tag `7.0.3.10918-ls331`, commit `5ded2f4d149ccdc4c44ad658d945117005cebf60`.
 - `Radarr/Radarr`: tag `v7.0.3.10918`, commit `af772b051ac27a0615c7f8b7f78622b6dc183be0`.
@@ -14,7 +14,7 @@ Only `linux/amd64` with runtime `linux-musl-x64` is built. The API reports `7.0.
 From the root of the project:
 
 ```bash
-MANUAL_IMAGES_DIRS='radarr-linse/' _shared/_all/build.sh
+GANTRY_SOURCES=radarr-linse gantry build
 ```
 
 LinuxServer is checked out in `_shared/upstream/container`, Radarr in `_shared/upstream/sources`. Patches apply from `_shared/upstream` in filename order without fuzz. The recipe replaces `container/sources` with the patched Radarr working tree through `tar --exclude=.git`, retaining dotfiles but excluding Git metadata.
@@ -75,4 +75,4 @@ The patch changes Radarr backend and frontend sources: one press in the `History
 
 The build runs Yarn lint and stylelint, production webpack with TypeScript checking, backend analyzers and upstream unit tests. Categories `ManualTest`, `WINDOWS`, `IntegrationTest` and `AutomationTest` are excluded, matching `test.sh Linux Unit`; no other test is excluded. The build log prints the test summary.
 
-`test/test.sh` supplies `IMAGE_TEST`, running `test/smoke.sh` with an isolated `/config` volume. It waits up to 240 seconds for `/ping`, reads the API key inside the container, then requires `/api/v3/system/status` version `7.0.3.10918`. The key stays inside; the container and volume are removed.
+The recipe post job runs `test/smoke.sh` with an isolated `/config` volume. It waits up to 240 seconds for `/ping`, reads the API key inside the container, then requires `/api/v3/system/status` version `7.0.3.10918`. The key stays inside; the container and volume are removed.

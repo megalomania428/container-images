@@ -1,4 +1,4 @@
-# Image the PostgreSQL AppImage is packed in, built by _shared/_all/build.sh from the
+# Image gantry builds for packing the PostgreSQL AppImage, from the
 # stage named by PG_SOURCE; a future stage src has to lay files out like Debian does.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE} AS apt

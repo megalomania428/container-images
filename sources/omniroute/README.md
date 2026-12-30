@@ -2,7 +2,7 @@
 <!-- markdownlint-disable MD013 -->
 # OmniRoute container
 
-Upstream is pinned to `v3.8.1` in `vars.sh`; patches are applied in filename order before the container build.
+Upstream is pinned to `v3.8.1` in `build.yaml`; patches are applied in filename order before the container build.
 
 ## Claude Code client version
 

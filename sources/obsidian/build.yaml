@@ -2,7 +2,6 @@
 version: "002"
 assets:
   - _shared/install/systemd-docker/:_shared/install/systemd-docker
-  - _shared/test/systemd/test.sh:_shared/test/systemd/test.sh
 upstream:
   - url: https://github.com/grassmunk/Chicago95.git
     ref: 6b6ef76c58e2078c913420278b5e17e0aa566374 # DevSkim: ignore DS173237
@@ -25,4 +24,4 @@ copy:
 tests:
   post:
     steps:
-      - source _shared/test/systemd/test.sh; exit "${TEST_RESULT:-1}"
+      - bash _shared/test/systemd/check.sh

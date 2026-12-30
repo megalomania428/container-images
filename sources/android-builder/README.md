@@ -90,7 +90,7 @@ The published image downloads the SDK archives from the official repository, the
 
 ```bash
 ANDROID_SDK_REPOSITORY=https://sdk-mirror.example.com/android/repository/ \
-  MANUAL_IMAGES_DIRS='android-builder/' _shared/_all/build.sh
+  GANTRY_SOURCES=android-builder gantry build
 ```
 
 The image is `ghcr.io/megalomania428/android-builder` with the tags `latest`, `000`, `<YYYYMMDD>` and `000-<YYYYMMDD>`.
