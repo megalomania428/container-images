@@ -6,4 +6,5 @@ RUN rm -f /etc/apt/sources.list.d/* && \
   universe multiverse\ndeb http://azure.archive.ubuntu.com/ubuntu noble-security main \
   restricted universe multiverse\n' >/etc/apt/sources.list
 COPY files /files
-RUN /files/install.sh
+RUN --mount=type=bind,source=_shared/upstream,target=/mnt/mkosi,ro \
+  /files/install.sh

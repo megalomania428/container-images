@@ -15,6 +15,11 @@ upstream:
   - url: https://github.com/parhelion22/xfce-theme-greymond.git
     ref: 8c4e62604ac52965209d26040870503be3d62f3b # DevSkim: ignore DS173237
     dir: _shared/greymond
+downloads:
+  # yamllint disable-line rule:line-length
+  - url: https://github.com/obsidianmd/obsidian-releases/releases/download/v1.6.3/obsidian_1.6.3_amd64.deb # editorconfig-checker-disable-line
+    sha256: cf88a0a9967ff872175a13e9dfadadeddc6e0ff4f560bf0d7b2e20afd8e7d58c
+    dest: _shared/downloads/obsidian.deb
 patches:
   target: _shared/greymond
 copy:

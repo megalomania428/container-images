@@ -4,6 +4,12 @@ version: "000"
 platform: linux/amd64
 build_args_env:
   - ANDROID_SDK_REPOSITORY
+# cspell:ignore jbrsdk
+downloads:
+  # yamllint disable-line rule:line-length
+  - url: https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-21.0.10-linux-x64-b1163.105.tar.gz # editorconfig-checker-disable-line
+    sha256: 87d145c5877b71236c34f075f923824a4bf9f24724c5a1ad68ade36e4a947a95
+    dest: _shared/downloads/jbr.tar.gz
 tests:
   post:
     steps:

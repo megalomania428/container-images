@@ -2,4 +2,5 @@
 # cspell:ignore rockylinux
 FROM mirror.gcr.io/rockylinux/rockylinux:10-ubi
 COPY files /files
-RUN /files/install.sh
+RUN --mount=type=bind,source=_shared/upstream,target=/mnt/mkosi,ro \
+  /files/install.sh

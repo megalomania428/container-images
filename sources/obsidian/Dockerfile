@@ -2,10 +2,16 @@
 # cspell:ignore sigrtmin trixie
 FROM mirror.gcr.io/debian:trixie-slim
 ENV container=docker
-COPY _shared /files/shared
+COPY _shared/install /files/shared/install
+COPY _shared/chicago95 /files/shared/chicago95
+COPY _shared/redmond97 /files/shared/redmond97
+COPY _shared/pastel2k /files/shared/pastel2k
+COPY _shared/greymond /files/shared/greymond
+COPY _shared/user-config /files/shared/user-config
 RUN SKIP_CLEANUP=1 /files/shared/install/systemd-docker/install.sh
 COPY files /files
-RUN /files/install.sh
+RUN --mount=type=bind,source=_shared/downloads,target=/mnt/downloads,ro \
+  /files/install.sh
 ENV DISPLAY=:99
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]

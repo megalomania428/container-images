@@ -5,9 +5,11 @@ set -ueo pipefail
 # JetBrains Runtime of the Gradle daemon criteria of Neo Backup and the pinned Android SDK
 # packages, installed by sdkmanager from a local copy of the verified archives.
 export DEBIAN_FRONTEND=noninteractive
-jbr_archive='jbrsdk-21.0.10-linux-x64-b1163.105.tar.gz'
-jbr_sha256="87d\
-145c5877b71236c34f075f923824a4bf9f24724c5a1ad68ade36e4a947a95" # DevSkim: ignore DS173237
+jbr_archive='/mnt/downloads/jbr.tar.gz'
+if [[ ! -f "${jbr_archive}" || ! -r "${jbr_archive}" || ! -s "${jbr_archive}" ]]; then
+  echo "Missing or unreadable build download: ${jbr_archive}" >&2
+  exit 1
+fi
 # 22.0 is the last cmdline-tools with the Java sdkmanager, later ones fetch Android CLI.
 cmdline_tools_archive='commandlinetools-linux-15859902_latest.zip'
 cmdline_tools_sha256="4e4\
@@ -41,10 +43,8 @@ download_verified() {
 }
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl openssl python3 unzip
-download_verified "https://cache-redirector.jetbrains.com/intellij-jbr/${jbr_archive}" \
-  "${tmp}/${jbr_archive}" "${jbr_sha256}"
 mkdir -p "${JAVA_HOME}"
-tar -xzf "${tmp}/${jbr_archive}" -C "${JAVA_HOME}" --strip-components=1
+tar -xzf "${jbr_archive}" -C "${JAVA_HOME}" --strip-components=1
 # The manifest of the repository gives sdkmanager the package metadata and the license
 # text, it is not pinned: the archives next to it and the accepted license are checked.
 local_repository="${tmp}/repository"

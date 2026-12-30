@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # cspell:ignore makecache allowerasing tsflags nodocs findutils versionlock libexec
-# cspell:ignore hawkey dosfstools fsprogs gdisk repart xfsprogs zstd
+# cspell:ignore hawkey dosfstools fsprogs gdisk repart xfsprogs zstd epel
 set -ueo pipefail
-dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm
+mkosi_checkout='/mnt/mkosi'
+if [[ ! -d "${mkosi_checkout}/.git" || ! -x "${mkosi_checkout}/bin/mkosi" ]]; then
+  echo "Missing or incomplete mkosi checkout: ${mkosi_checkout}" >&2
+  exit 1
+fi
+dnf install -y epel-release
 dnf -y install dnf-plugins-core
 dnf config-manager --set-enabled crb
 dnf -y makecache
@@ -13,7 +18,8 @@ dnf -y install --allowerasing --setopt=install_weak_deps=False --setopt=tsflags=
   python3-dnf-plugin-versionlock cpio kmod file which less vim-minimal iproute iputils \
   python3-pip python3-devel gcc make gdisk
 ln -s /usr/libexec/qemu-kvm /usr/local/bin/qemu-system-x86_64
-git clone --depth 1 --branch v26 https://github.com/systemd/mkosi.git /opt/mkosi
+install -d /opt/mkosi
+cp -a --no-preserve=ownership "${mkosi_checkout}/." /opt/mkosi
 ln -s /opt/mkosi/bin/mkosi /usr/local/bin/mkosi
 command -v systemd-repart >/dev/null
 dnf clean all

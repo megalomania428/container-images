@@ -7,6 +7,11 @@
 # cspell:ignore Metatheme tdir themerc tname vaio sysv startxfce libdbus perchannel xueo
 set -xueo pipefail
 export DEBIAN_FRONTEND=noninteractive
+_deb='/mnt/downloads/obsidian.deb'
+if [[ ! -f "${_deb}" || ! -r "${_deb}" || ! -s "${_deb}" ]]; then
+  echo "Missing or unreadable build download: ${_deb}" >&2
+  exit 1
+fi
 apt-get update
 # keep the journal wrapper of the systemd installer as init: systemd-sysv (pulled by
 # dbus-user-session via libpam-systemd) gets its init symlink diverted aside
@@ -20,13 +25,7 @@ if [[ -L /usr/sbin/init || ! -x /usr/sbin/init ]]; then
   echo 'journal wrapper /usr/sbin/init was replaced' >&2
   exit 1
 fi
-_obsidian_ver='1.6.3'
-_obsidian_url="https://github.com/obsidianmd/obsidian-releases/releases/download/\
-v${_obsidian_ver}/obsidian_${_obsidian_ver}_amd64.deb"
-_deb='/tmp/obsidian.deb'
-wget -qO "${_deb}" "${_obsidian_url}"
 dpkg -i "${_deb}" || apt-get install -fy --no-install-recommends
-rm -f "${_deb}"
 # install Redmond97 Rainy Day xfwm4+gtk theme from upstream checkout
 install -d -m 755 '/usr/share/themes/Redmond97 Rainy Day'
 cp -r '/files/shared/redmond97/Theme/no-csd/Redmond97 Rainy Day/.' \

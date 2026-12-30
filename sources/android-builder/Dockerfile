@@ -10,4 +10,5 @@ ENV JAVA_HOME=/usr/lib/jvm/jbrsdk-21 \
   LANG=C.UTF-8 \
   PATH=/usr/lib/jvm/jbrsdk-21/bin:/opt/android-sdk/cmdline-tools/22.0/bin:/opt/android-sdk/build-tools/36.0.0:${PATH}
 COPY files /files
-RUN /files/install.sh
+RUN --mount=type=bind,source=_shared/downloads,target=/mnt/downloads,ro \
+  /files/install.sh

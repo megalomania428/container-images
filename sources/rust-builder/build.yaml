@@ -1,5 +1,33 @@
 ---
 version: "001"
+# cspell:ignore rustup taiki xwin musl nsis
+downloads:
+  - url: https://apt.llvm.org/llvm-snapshot.gpg.key
+    sha256: 8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d
+    dest: _shared/downloads/llvm.asc
+  # yamllint disable-line rule:line-length
+  - url: https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init # editorconfig-checker-disable-line
+    sha256: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+    dest: _shared/downloads/rustup-init
+  # yamllint disable-line rule:line-length
+  - url: https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz # editorconfig-checker-disable-line
+    sha256: d01fe75620737e7319bedcee93cd3a44d312ed0c0702cff6d4ea3e1a1f98b482
+    dest: _shared/downloads/cargo-llvm-cov.tar.gz
+  # yamllint disable-line rule:line-length
+  - url: https://github.com/rust-cross/cargo-xwin/releases/download/v0.23.1/cargo-xwin-v0.23.1.x86_64-unknown-linux-musl.tar.gz # editorconfig-checker-disable-line
+    sha256: c492c6dfb7e5ac0eee586b796e0fc950ba13077e7f0bbb046f445d71790d5360
+    dest: _shared/downloads/cargo-xwin.tar.gz
+  # yamllint disable-line rule:line-length
+  - url: https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-x86_64-unknown-linux-musl.tar.gz # editorconfig-checker-disable-line
+    sha256: e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681
+    dest: _shared/downloads/typos.tar.gz
+  # yamllint disable-line rule:line-length
+  - url: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-src.tar.bz2 # editorconfig-checker-disable-line
+    sha256: a8ffe024602d46b6d766f9e1ce30c324ad2a24daeacd3efc2642d436a0c157ac
+    dest: _shared/downloads/nsis-src.tar.bz2
+  - url: https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip
+    sha256: ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
+    dest: _shared/downloads/nsis.zip
 tests:
   post:
     steps:

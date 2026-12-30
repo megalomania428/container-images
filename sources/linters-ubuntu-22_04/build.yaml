@@ -2,3 +2,16 @@
 version: "002"
 assets:
   - "_shared/prepare2check.sh:_shared/prepare2check.sh"
+# cspell:ignore hashicorp
+downloads:
+  - url: https://apt.releases.hashicorp.com/gpg
+    sha256: 1df7d66b79352bab45388511079f74987568672a8ed6395053a050b61f6c5430
+    dest: _shared/downloads/hashicorp.asc
+  # yamllint disable-line rule:line-length
+  - url: https://github.com/megalomania428/container-images/releases/download/000/prettier-2_5_1.tar.xz # editorconfig-checker-disable-line
+    sha256: df1844432f16d296c7a097b2f37a82fc63c572ae79a94eaff5436a85f6bd11be
+    dest: _shared/downloads/prettier.tar.xz
+  # yamllint disable-line rule:line-length
+  - url: https://github.com/prometheus/prometheus/releases/download/v2.54.1/prometheus-2.54.1.linux-amd64.tar.gz # editorconfig-checker-disable-line
+    sha256: 31715ef65e8a898d0f97c8c08c03b6b9afe485ac84e1698bcfec90fc6e62924f
+    dest: _shared/downloads/prometheus.tar.gz

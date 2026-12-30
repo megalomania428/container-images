@@ -16,7 +16,11 @@ Image for building and signing Android APKs such as Neo Backup: the JDK and the 
 - `bash`, `curl`, `openssl`, `python3`, `unzip`, `ca-certificates`.
 - `/root/.gradle` holds only the Google Maven mirror init script in `init.d` and `gradle.properties` with `android.builder.sdkDownload=false`: AGP neither downloads SDK packages nor queries the SDK repository.
 
-JetBrains Runtime and the SDK archives are pinned by version and `sha256` in `files/install.sh`. The repository manifest `repository2-3.xml`, which gives `sdkmanager` the package metadata and the license text, is not pinned: the image build fails when the manifest names another archive of the packages for Linux than the pinned one or a dependency on another package, and when `sdkmanager` installs anything but the three packages; it checks the accepted license against its pinned hash, and the image test checks the installed package versions.
+Gantry fetches JetBrains Runtime before the image build using the URL and SHA-256 in `build.yaml`.
+
+The install script still fetches `repository2-3.xml` and the three SDK archives from `ANDROID_SDK_REPOSITORY` so local builds can use a mirror. All four requests retry on errors, and the script verifies the archives against the pinned SHA-256 values in `files/install.sh`. The repository manifest itself is not pinned.
+
+The build checks the manifest's archive names and package dependencies, the accepted license hash, and the set of packages installed by `sdkmanager`. The image test checks the installed package versions.
 
 ### Why JetBrains Runtime
 
@@ -86,7 +90,7 @@ podman run --rm -v "${PWD}:/work" -w /work -e GRADLE_USER_HOME=/work/.gradle-hom
 
 ## Building the image
 
-The published image downloads the SDK archives from the official repository, the default of the `ANDROID_SDK_REPOSITORY` build argument. A local build can take them from a mirror over `http` or `https`, the archives are checked against the same `sha256`:
+The published image uses Google's official SDK repository, the default of `ANDROID_SDK_REPOSITORY`. A local build can take both the manifest and the SDK archives from an HTTP or HTTPS mirror. Gantry always fetches JetBrains Runtime from the URL in the recipe:
 
 ```bash
 ANDROID_SDK_REPOSITORY=https://sdk-mirror.example.com/android/repository/ \

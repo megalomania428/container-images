@@ -1,2 +1,8 @@
 ---
 version: "000"
+# cspell:ignore mkosi
+upstream:
+  - url: https://github.com/systemd/mkosi.git
+    ref: v26
+    commit: 84af20892b61c8e177e391f997ded8b4cb5514f2 # DevSkim: ignore DS173237
+    depth: 1
