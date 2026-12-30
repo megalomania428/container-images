@@ -11,7 +11,7 @@ apt-get install -y --no-install-recommends build-essential devscripts dpkg-dev f
 cd /build
 apt-get build-dep -y --no-install-recommends ./transmission ./msmtp
 export DEBFULLNAME='raven428' DEBEMAIL='raven428@gmail.com'
-DEB_BUILD_OPTIONS="parallel=$(nproc)"
+DEB_BUILD_OPTIONS="parallel=$(nproc) nocheck"
 export DEB_BUILD_OPTIONS
 cd /build/transmission
 dch --newversion "${TR_DEB_VER}" --distribution trixie --force-distribution \

@@ -14,13 +14,21 @@ Files from `patches/` are applied in filename order before the build.
 
 ### 000-upstream-tests-in-build.patch
 
-The upstream `Dockerfile` runs `pnpm build` without the upstream tests. The patch adds the stage `test` on top of `dep-builder`: it runs `pnpm build:routes` and then `pnpm test`, that is `format:check` and `vitest:coverage` of upstream, and leaves a marker. The checks see the build context, so the files that `.dockerignore` drops, such as `*.md`, `.github` and `test`, are not checked there. The stage `docker-minifier` copies the marker before `pnpm build`, so a failed check stops the image build. The working image stays the same: nothing of the stage `test` gets into it, and `vitest.config.ts`, `eslint-plugins` and `.gitignore`, now kept in the build context for the checks, are removed after `pnpm build`.
+The `pre` job installs dependencies and runs `pnpm build:routes` and `pnpm test` (format and coverage checks) in the Node image. It uses the full patched checkout rather than the filtered image build context.
 
-The stage sets `RSSHUB_BUILD_TEST=1`. It skips the tests that need what the build lacks, a Redis server, a browser or the Internet, and the tests that fail on the unchanged upstream; elsewhere these tests run as before. Skipped in the build:
+From the repository root:
+
+```bash
+GANTRY_SOURCE=rsshub GANTRY_TARGET=pre gantry test
+```
+
+The final image build does not run these checks. Moving them left its build context as under the previous patch: this patch still adds `vitest.config.ts`, `eslint-plugins` and `.gitignore` to it and removes them after `pnpm build`.
+
+The pre job sets `RSSHUB_BUILD_TEST=1` to skip tests that need Redis, a browser or the internet, and tests that fail on unchanged upstream. Without this setting they run as before. Skipped in the pre job:
 
 - `lib/utils/cache/index.test.ts`: `redis`, `redis with quit`, `throws TTL key`, `retains atomic claims and release for redis` – Redis.
 - `lib/middleware/cache.test.ts`: `redis`, `redis with quit` – Redis.
-- `lib/middleware/cache.test.ts`: `memory` – it needs 8 to 10 s of its 10 s limit when the whole suite runs in parallel and may time out: on the unchanged upstream it timed out in 3 of 12 runs of the suite without network, with patch `000` it did not time out in 12 such runs, but it did in 2 of 4 earlier runs outside the image build and in one debug run of the build test stage; the image build skips it, so a slow builder cannot fail the image.
+- `lib/middleware/cache.test.ts`: `memory` – it takes 8 to 10 s in a parallel run and can exceed its 10 s limit. It timed out in 3 of 12 unchanged upstream runs without network and in an earlier debug run of the test stage.
 - `lib/utils/playwright.test.ts`: `playwright run`, `getPlaywrightPage` – a browser and the Internet.
 - `lib/utils/playwright-utils.test.ts`: `getCookies httpbingo`, `setCookies httpbingo`, `setCookies & getCookies example.org` – a browser and the Internet.
 - `lib/errors/index.test.ts`: `httperror` – the Internet.

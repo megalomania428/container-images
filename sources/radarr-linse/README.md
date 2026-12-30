@@ -37,7 +37,7 @@ The patch changes only `container/Dockerfile`. Build stages precede the original
 - Backend restore receives `NuGetAudit=false` through its command environment. Vulnerability advisories do not block this restore; dependency versions follow upstream and are not asserted to be vulnerability-free.
 - `builder`: adds the production UI and runs `build.sh --packages`; removes `Radarr.Update` and preserves the official archive's file modes.
 - `test`: runs upstream unit tests directly with `dotnet test`, SQLite and an unprivileged user, using the `test.sh Linux Unit` filter.
-- The final stage requires the test and frontend markers before removing them; any failed gate blocks the image build.
+- The final stage uses the production artifacts from `builder`, with no dependency on either test stage.
 
 ### 002-interactive-search-block-toggle.patch
 
@@ -73,6 +73,15 @@ The patch changes Radarr backend and frontend sources: one press in the `History
 
 ## Checks
 
-The build runs Yarn lint and stylelint, production webpack with TypeScript checking, backend analyzers and upstream unit tests. Categories `ManualTest`, `WINDOWS`, `IntegrationTest` and `AutomationTest` are excluded, matching `test.sh Linux Unit`; no other test is excluded. The build log prints the test summary.
+The independent `pre` and `pre-frontend-checks` jobs run backend unit tests and Yarn lint and stylelint, respectively. CI waits for both. The final build still runs production webpack with TypeScript checking and backend analyzers.
+
+The backend pre log prints the test summary. Categories `ManualTest`, `WINDOWS`, `IntegrationTest` and `AutomationTest` are excluded, matching `test.sh Linux Unit`; no other test is excluded.
+
+For both pre jobs from the repository root:
+
+```bash
+GANTRY_SOURCES=radarr-linse GANTRY_TARGET=pre gantry build
+GANTRY_SOURCES=radarr-linse GANTRY_TARGET=pre-frontend-checks gantry build
+```
 
 The recipe post job runs `test/smoke.sh` with an isolated `/config` volume. It waits up to 240 seconds for `/ping`, reads the API key inside the container, then requires `/api/v3/system/status` version `7.0.3.10918`. The key stays inside; the container and volume are removed.

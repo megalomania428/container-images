@@ -44,3 +44,6 @@ files:
 patches:
   target: _shared/upstream
   strict: true
+tests:
+  pre:
+    stage: test

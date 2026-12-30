@@ -1,7 +1,7 @@
 diff -ruN -x .git a/container/Dockerfile b/container/Dockerfile
---- a/container/Dockerfile	2026-12-20 08:00:03.078505237 +0000
-+++ b/container/Dockerfile	2026-12-20 08:25:56.095839103 +0000
-@@ -1,11 +1,107 @@
+--- a/container/Dockerfile	2026-12-29 16:36:19.163557696 +0000
++++ b/container/Dockerfile	2026-12-29 17:02:42.700604331 +0000
+@@ -1,11 +1,102 @@
  # syntax=docker/dockerfile:1
  
 +# Radarr is built from the patched working tree copied into sources/
@@ -16,7 +16,7 @@ diff -ruN -x .git a/container/Dockerfile b/container/Dockerfile
 +RUN yarn run build --env production
 +
 +FROM frontend-deps AS frontend-checks
-+RUN yarn lint && yarn stylelint-linux && touch /frontend-checks-passed
++RUN yarn lint && yarn stylelint-linux
 +
 +FROM mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24 AS backend
 +ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
@@ -48,7 +48,6 @@ diff -ruN -x .git a/container/Dockerfile b/container/Dockerfile
 +  mkdir -p /home/tester/.config/Radarr /work/_tests && \
 +  chown -R tester:tester /home/tester /work
 +SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
-+COPY --from=frontend-checks /frontend-checks-passed /home/tester/frontend-checks-passed
 +COPY --from=backend --chown=tester:tester \
 +  /src/_tests/net10.0/linux-musl-x64/publish/ /work/_tests/
 +USER tester
@@ -97,10 +96,6 @@ diff -ruN -x .git a/container/Dockerfile b/container/Dockerfile
 +fi
 +EOF
 +
-+# hadolint ignore=DL3002
-+USER root
-+RUN touch /radarr-checks-passed
-+
  FROM ghcr.io/linuxserver/baseimage-alpine:3.24
  
  # set version label
@@ -110,17 +105,16 @@ diff -ruN -x .git a/container/Dockerfile b/container/Dockerfile
  LABEL build_version="Linuxserver.io version:- ${VERSION} Build-date:- ${BUILD_DATE}"
  LABEL maintainer="Roxedus,thespad"
  
-@@ -16,6 +112,9 @@
+@@ -16,6 +107,8 @@
    PGGSSENCMODE=disable \
    TMPDIR=/run/radarr-temp
  
 +COPY --from=builder /staging/ /app/radarr/bin/
-+COPY --from=test /radarr-checks-passed /tmp/radarr-checks-passed
 +
  RUN \
    echo "**** install packages ****" && \
    apk add -U --upgrade --no-cache \
-@@ -24,22 +123,10 @@
+@@ -24,22 +117,10 @@
      sqlite-libs \
      xmlstarlet && \
    echo "**** install radarr ****" && \

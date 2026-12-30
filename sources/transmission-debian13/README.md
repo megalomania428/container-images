@@ -5,6 +5,18 @@
 
 `transmission-cli`, `transmission-common` and `transmission-daemon` 4.1.4 together with `msmtp` 1.8.28 are rebuilt in a builder stage from the Debian trixie packaging with the patches from `patches/`; the final `debian:trixie-slim` stage receives only the resulting `.deb` files.
 
+The `pre` job runs the Transmission and msmtp suites on the compiled trees. The final image build skips both suites.
+
+```bash
+GANTRY_SOURCES=transmission-debian13 GANTRY_TARGET=pre gantry build
+```
+
+The `pre` stage fails unless each suite reports a passed test. Light fixtures check this with podman, without building the pinned sources:
+
+```bash
+sources/transmission-debian13/test/stage.sh
+```
+
 A finished torrent sends mail through `/usr/local/bin/transmail.sh` → `mutt` → `/usr/bin/msmtpq` → `msmtp`.
 
 The `msmtpq` queue lives in the named volume `transmission-msmtpq` mounted to `/var/spool/msmtpq`, so queued mail survives a service restart and `--rm` (only anonymous volumes are removed with a container).

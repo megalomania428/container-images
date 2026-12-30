@@ -1,6 +1,6 @@
 diff -ruN -x .git a/.dockerignore b/.dockerignore
---- a/.dockerignore	2026-11-18 15:11:05.190262261 +0000
-+++ b/.dockerignore	2026-11-18 15:12:49.772853353 +0000
+--- a/.dockerignore	2026-12-29 16:36:19.115556643 +0000
++++ b/.dockerignore	2026-12-29 16:36:24.119666473 +0000
 @@ -6,7 +6,6 @@
  .vscode
  app-minimal
@@ -26,36 +26,9 @@ diff -ruN -x .git a/.dockerignore b/.dockerignore
  
  # git but keep the git commit hash
 diff -ruN -x .git a/Dockerfile b/Dockerfile
---- a/Dockerfile	2026-11-18 15:11:05.202262559 +0000
-+++ b/Dockerfile	2026-11-18 15:12:49.768853254 +0000
-@@ -31,6 +31,20 @@
- 
- # ---------------------------------------------------------------------------------------------------------------------
- 
-+FROM dep-builder AS test
-+# Runs the upstream checks before the build: docker-minifier copies the marker, so a failed check stops the image.
-+# RSSHUB_BUILD_TEST=1 skips the tests that need Redis, a browser or the Internet.
-+
-+ENV RSSHUB_BUILD_TEST=1
-+COPY . /app
-+RUN \
-+    set -ex && \
-+    pnpm build:routes && \
-+    pnpm test && \
-+    touch /tmp/tests-passed
-+
-+# ---------------------------------------------------------------------------------------------------------------------
-+
- FROM debian:trixie-slim AS dep-version-parser
- # This stage is necessary to limit the cache miss scope.
- # With this stage, any modification to package.json won't break the build cache of the next two stages as long as the
-@@ -66,12 +80,13 @@
- 
- COPY . /app
- COPY --from=dep-builder /app /app
-+COPY --from=test /tmp/tests-passed /tmp/tests-passed
- 
- WORKDIR /app
+--- a/Dockerfile	2026-12-29 16:36:19.123556818 +0000
++++ b/Dockerfile	2026-12-29 17:02:42.700604331 +0000
+@@ -71,7 +71,7 @@
  RUN \
      set -ex && \
      pnpm build && \
@@ -65,8 +38,8 @@ diff -ruN -x .git a/Dockerfile b/Dockerfile
      export PROJECT_ROOT=/app && \
      node /minifier/minify-docker.js && \
 diff -ruN -x .git a/lib/app.test.ts b/lib/app.test.ts
---- a/lib/app.test.ts	2026-11-18 15:11:05.214262856 +0000
-+++ b/lib/app.test.ts	2026-11-18 15:12:49.792853848 +0000
+--- a/lib/app.test.ts	2026-12-29 16:36:19.135557082 +0000
++++ b/lib/app.test.ts	2026-12-29 16:36:24.119666473 +0000
 @@ -18,7 +18,7 @@
  });
  
@@ -77,8 +50,8 @@ diff -ruN -x .git a/lib/app.test.ts b/lib/app.test.ts
          await app.request('/test/httperror');
  
 diff -ruN -x .git a/lib/errors/index.test.ts b/lib/errors/index.test.ts
---- a/lib/errors/index.test.ts	2026-11-18 15:11:05.218262955 +0000
-+++ b/lib/errors/index.test.ts	2026-11-18 15:35:34.656390741 +0000
+--- a/lib/errors/index.test.ts	2026-12-29 16:36:19.139557169 +0000
++++ b/lib/errors/index.test.ts	2026-12-29 16:36:24.119666473 +0000
 @@ -26,12 +26,16 @@
  });
  
@@ -112,8 +85,8 @@ diff -ruN -x .git a/lib/errors/index.test.ts b/lib/errors/index.test.ts
          await app.request('/thisDoesNotExist');
          const response = await app.request('/');
 diff -ruN -x .git a/lib/middleware/cache.test.ts b/lib/middleware/cache.test.ts
---- a/lib/middleware/cache.test.ts	2026-11-18 15:11:05.222263054 +0000
-+++ b/lib/middleware/cache.test.ts	2026-11-18 15:52:52.371943607 +0000
+--- a/lib/middleware/cache.test.ts	2026-12-29 16:36:19.143557257 +0000
++++ b/lib/middleware/cache.test.ts	2026-12-29 16:36:24.119666473 +0000
 @@ -37,109 +37,117 @@
  };
  
@@ -335,8 +308,8 @@ diff -ruN -x .git a/lib/middleware/cache.test.ts b/lib/middleware/cache.test.ts
          const cache = (await import('@/utils/cache')).default;
          await cache.clients.redisClient!.quit();
 diff -ruN -x .git a/lib/utils/cache/index.test.ts b/lib/utils/cache/index.test.ts
---- a/lib/utils/cache/index.test.ts	2026-11-18 15:11:06.602297246 +0000
-+++ b/lib/utils/cache/index.test.ts	2026-11-18 15:25:00.359270023 +0000
+--- a/lib/utils/cache/index.test.ts	2026-12-29 16:36:20.635589994 +0000
++++ b/lib/utils/cache/index.test.ts	2026-12-29 16:36:24.119666473 +0000
 @@ -66,24 +66,28 @@
          expect(fetcher).toHaveBeenCalledTimes(1);
      });
@@ -403,8 +376,8 @@ diff -ruN -x .git a/lib/utils/cache/index.test.ts b/lib/utils/cache/index.test.t
          const cache = (await import('@/utils/cache')).default;
          const key = `rsshub-test:atomic-claim:${backend}`;
 diff -ruN -x .git a/lib/utils/playwright-utils.test.ts b/lib/utils/playwright-utils.test.ts
---- a/lib/utils/playwright-utils.test.ts	2026-11-18 15:11:06.614297543 +0000
-+++ b/lib/utils/playwright-utils.test.ts	2026-11-18 15:25:01.015282375 +0000
+--- a/lib/utils/playwright-utils.test.ts	2026-12-29 16:36:20.647590258 +0000
++++ b/lib/utils/playwright-utils.test.ts	2026-12-29 16:36:24.123666561 +0000
 @@ -68,35 +68,47 @@
          }
      });
@@ -483,8 +456,8 @@ diff -ruN -x .git a/lib/utils/playwright-utils.test.ts b/lib/utils/playwright-ut
 +    );
  });
 diff -ruN -x .git a/lib/utils/playwright.test.ts b/lib/utils/playwright.test.ts
---- a/lib/utils/playwright.test.ts	2026-11-18 15:11:06.614297543 +0000
-+++ b/lib/utils/playwright.test.ts	2026-11-18 15:25:01.715295561 +0000
+--- a/lib/utils/playwright.test.ts	2026-12-29 16:36:20.647590258 +0000
++++ b/lib/utils/playwright.test.ts	2026-12-29 16:36:24.123666561 +0000
 @@ -102,42 +102,50 @@
  });
  
@@ -573,8 +546,8 @@ diff -ruN -x .git a/lib/utils/playwright.test.ts b/lib/utils/playwright.test.ts
  
  describe('getPlaywrightPage (mocked)', () => {
 diff -ruN -x .git a/lib/worker.test.ts b/lib/worker.test.ts
---- a/lib/worker.test.ts	2026-11-18 15:11:06.634298038 +0000
-+++ b/lib/worker.test.ts	2026-11-18 15:25:02.351307544 +0000
+--- a/lib/worker.test.ts	2026-12-29 16:36:20.655590433 +0000
++++ b/lib/worker.test.ts	2026-12-29 16:36:24.123666561 +0000
 @@ -154,9 +154,13 @@
              expect(response.status).toBeGreaterThanOrEqual(400);
          }, 30000);

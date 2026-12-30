@@ -1,31 +1,18 @@
---- a/Dockerfile
-+++ b/Dockerfile
-@@ -1,4 +1,13 @@
- ARG PYTHON_VERSION=3.12-slim-bullseye
-+FROM python:${PYTHON_VERSION} AS test
-+
-+WORKDIR /app
-+
-+COPY . /app
-+RUN pip install --no-cache-dir /app[test]
-+ENV AI_REVIEW_CONFIG_FILE_YAML=./ai_review/tests/configs/config-test.yaml
-+RUN python -m pytest --tb=short && touch /tmp/tests-passed
-+
- FROM python:${PYTHON_VERSION}
- 
- WORKDIR /app
-@@ -9,5 +18,6 @@
+diff -ruN -x .git a/Dockerfile b/Dockerfile
+--- a/Dockerfile	2026-12-29 16:36:18.979553659 +0000
++++ b/Dockerfile	2026-12-29 16:37:56.045701261 +0000
+@@ -9,5 +9,5 @@
  RUN git config --global --add safe.directory '*'
  RUN git config --global core.quotepath false
  
 -ARG AI_REVIEW_VERSION
 -RUN pip install --no-cache-dir xai-review==${AI_REVIEW_VERSION}
 \ No newline at end of file
-+COPY --from=test /tmp/tests-passed /tmp/tests-passed
 +COPY . /app
 +RUN pip install --no-cache-dir /app
---- a/ai_review/libs/logger.py
-+++ b/ai_review/libs/logger.py
+diff -ruN -x .git a/ai_review/libs/logger.py b/ai_review/libs/logger.py
+--- a/ai_review/libs/logger.py	2026-12-29 16:36:19.015554449 +0000
++++ b/ai_review/libs/logger.py	2026-12-29 16:36:19.391562698 +0000
 @@ -9,7 +9,7 @@
  
  logger.remove()
@@ -35,8 +22,9 @@
      format=settings.logger.format,
      level=settings.logger.level,
  )
---- a/ai_review/services/diff/renderers.py
-+++ b/ai_review/services/diff/renderers.py
+diff -ruN -x .git a/ai_review/services/diff/renderers.py b/ai_review/services/diff/renderers.py
+--- a/ai_review/services/diff/renderers.py	2026-12-29 16:36:19.023554625 +0000
++++ b/ai_review/services/diff/renderers.py	2026-12-29 16:36:19.391562698 +0000
 @@ -135,12 +135,12 @@
          for line in hunk.lines:
              if line.type is DiffLineType.ADDED:
@@ -52,8 +40,9 @@
                  old_no += 1
  
              else:
---- a/ai_review/tests/suites/services/diff/test_renderers.py
-+++ b/ai_review/tests/suites/services/diff/test_renderers.py
+diff -ruN -x .git a/ai_review/tests/suites/services/diff/test_renderers.py b/ai_review/tests/suites/services/diff/test_renderers.py
+--- a/ai_review/tests/suites/services/diff/test_renderers.py	2026-12-29 16:36:19.083555941 +0000
++++ b/ai_review/tests/suites/services/diff/test_renderers.py	2026-12-29 16:36:19.391562698 +0000
 @@ -105,9 +105,9 @@
      out = renderers.build_full_file_diff(sample_diff_file)
      assert out == (

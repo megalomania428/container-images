@@ -1,6 +1,8 @@
 ---
-# cspell:ignore trixie
+# cspell:ignore trixie pytest PYTHONPYCACHEPREFIX
 version: "001"
+params:
+  PYTHON_VERSION: 3.11.17-slim-trixie
 upstream:
   - url: https://github.com/Nikita-Filonov/ai-review.git
     ref: v0.68.0
@@ -8,7 +10,29 @@ patches:
   target: _shared/upstream
 context: _shared/upstream
 build_args:
-  PYTHON_VERSION: 3.11.17-slim-trixie
+  PYTHON_VERSION: ${PYTHON_VERSION}
 tests:
   pre:
-    stage: test
+    image: docker.io/library/python:${PYTHON_VERSION}
+    # The project is mounted at its host path, maybe /app or /tmp, so all that a step
+    # writes goes into a new directory right under /, outside any project but / itself.
+    steps:
+      - |
+        if [[ . -ef / ]]; then
+          echo 'the project is mounted at /, no private directory' >&2
+          exit 1
+        fi
+        root=$(mktemp -d /app-XXXXXXXXXX)
+        app=${root}/checkout
+        export HOME=${root}/home TMPDIR=${root}/tmp
+        export XDG_CACHE_HOME=${root}/cache XDG_CONFIG_HOME=${root}/config
+        export XDG_DATA_HOME=${root}/data XDG_STATE_HOME=${root}/state
+        export PIP_CACHE_DIR=${root}/cache/pip PYTHONPYCACHEPREFIX=${root}/pycache
+        mkdir "${app}" "${HOME}" "${TMPDIR}"
+        cp -a "${GANTRY_UPSTREAM_DIR}/." "${app}/"
+        cd "${app}"
+        python -m venv "${root}/venv"
+        export PATH=${root}/venv/bin:${PATH}
+        pip install --no-cache-dir "${app}[test]"
+        export AI_REVIEW_CONFIG_FILE_YAML=./ai_review/tests/configs/config-test.yaml
+        python -m pytest --tb=short
