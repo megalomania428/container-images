@@ -34,7 +34,7 @@ type Jobs struct {
 
 // Pipeline is the chain of one source: the jobs before the build, the build and the
 // jobs after it. Pre and Post are null without jobs, HasPre and HasPost tell it to the
-// if of a workflow.
+// if of a workflow. The extra pre matrices partition container tests in PRs.
 type Pipeline struct {
 	Source  string `json:"source"`
 	HasPre  bool   `json:"has_pre"`
@@ -42,6 +42,10 @@ type Pipeline struct {
 	Build   Job    `json:"build"`
 	HasPost bool   `json:"has_post"`
 	Post    *Jobs  `json:"post"`
+
+	RegistryCache   bool  `json:"registry_cache,omitempty"`
+	PreWithCache    *Jobs `json:"pre_with_cache,omitempty"`
+	PreWithoutCache *Jobs `json:"pre_without_cache,omitempty"`
 }
 
 // Matrix is the top matrix of a workflow, one chain per source.
@@ -63,6 +67,7 @@ func NewMatrices(recipes []*manifest.Recipe, tests bool) Matrices {
 	for _, r := range slices.SortedFunc(slices.Values(recipes),
 		func(a, b *manifest.Recipe) int { return cmp.Compare(a.Name, b.Name) }) {
 		container := pipeline(r.Name, "build")
+		container.RegistryCache = r.RegistryCache
 		appImage := pipeline(r.Name, "appimage")
 		if tests {
 			for _, test := range r.Jobs {
@@ -71,6 +76,13 @@ func NewMatrices(recipes []*manifest.Recipe, tests bool) Matrices {
 				switch {
 				case strings.HasPrefix(test.Name, manifest.JobPre) && *r.Container:
 					container.Pre = container.Pre.with(job)
+					if r.RegistryCache {
+						if job.Stage {
+							container.PreWithCache = container.PreWithCache.with(job)
+						} else {
+							container.PreWithoutCache = container.PreWithoutCache.with(job)
+						}
+					}
 				case strings.HasPrefix(test.Name, manifest.JobPre):
 					appImage.Pre = appImage.Pre.with(job)
 				case test.AppImage:

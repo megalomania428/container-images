@@ -44,6 +44,8 @@ type Recipe struct {
 	Version string `yaml:"version"`
 	// Container controls image publication and defaults to true.
 	Container *bool `yaml:"container"`
+	// RegistryCache enables remote layers for a container with a pre stage.
+	RegistryCache bool `yaml:"registry_cache"`
 	// Depends lists sources built before this one.
 	Depends []string `yaml:"depends"`
 	// Python overrides the pyenv Python version of the build.

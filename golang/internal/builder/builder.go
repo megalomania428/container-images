@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/megalomania428/container-images/golang/internal/assets"
+	"github.com/megalomania428/container-images/golang/internal/cache"
 	"github.com/megalomania428/container-images/golang/internal/images"
 	"github.com/megalomania428/container-images/golang/internal/manifest"
 	"github.com/megalomania428/container-images/golang/internal/run"
@@ -147,7 +148,15 @@ func (b *Builder) buildImages(ctx context.Context, r *manifest.Recipe, c *assets
 	if !s.pre {
 		tags = b.buildTags(image, r.Version, s.local)
 	}
-	if err := b.podman(ctx, image, s.stage, c.Dir(), base, tags, extra); err != nil {
+	mainBase := base
+	if r.RegistryCache && !s.dependency && !b.Env.AppImage {
+		flags, err := cache.Flags(b.Env, r, s.pre)
+		if err != nil {
+			return err
+		}
+		mainBase = append(mainBase, flags...)
+	}
+	if err := b.podman(ctx, image, s.stage, c.Dir(), mainBase, tags, extra); err != nil {
 		return err
 	}
 	if s.pre {

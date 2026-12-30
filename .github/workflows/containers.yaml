@@ -47,8 +47,12 @@ jobs:
     with:
       mode: ${{ needs.prepare.outputs.mode }}
       date: ${{ needs.prepare.outputs.date }}
-      has_pre: ${{ matrix.has_pre }}
-      pre: ${{ toJSON(matrix.pre) }}
+      registry_cache: ${{ matrix.registry_cache == true }}
+      pre: ${{ needs.prepare.outputs.mode == 'dev' && matrix.registry_cache &&
+        (matrix.pre_without_cache && toJSON(matrix.pre_without_cache) || 'null') ||
+        toJSON(matrix.pre) }}
+      cache_pre: ${{ needs.prepare.outputs.mode == 'dev' && matrix.pre_with_cache &&
+        toJSON(matrix.pre_with_cache) || 'null' }}
       build: ${{ toJSON(matrix.build) }}
       has_post: ${{ matrix.has_post }}
       post: ${{ toJSON(matrix.post) }}

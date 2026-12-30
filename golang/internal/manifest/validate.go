@@ -77,7 +77,14 @@ func (r *Recipe) validate(bad func(field, why string) error) error {
 	if err := r.validateMerged(bad); err != nil {
 		return err
 	}
-	return r.validateTests(bad)
+	if err := r.validateTests(bad); err != nil {
+		return err
+	}
+	if r.RegistryCache && (!*r.Container || !slices.ContainsFunc(r.Jobs,
+		func(job TestJob) bool { return job.Stage != "" })) {
+		return bad("registry_cache", "requires a container with a pre stage")
+	}
+	return nil
 }
 
 // validateCheckouts checks the clones, which replace their directories, so no two

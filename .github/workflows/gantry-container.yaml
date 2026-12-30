@@ -9,11 +9,14 @@ on:
       date:
         type: string
         required: true
-      has_pre:
-        type: boolean
-        required: true
       pre:
         type: string
+        required: true
+      cache_pre:
+        type: string
+        required: true
+      registry_cache:
+        type: boolean
         required: true
       build:
         type: string
@@ -30,7 +33,7 @@ env:
   GANTRY_DATE: ${{ inputs.date }}
 jobs:
   pre:
-    if: inputs.has_pre
+    if: inputs.pre != 'null'
     uses: ./.github/workflows/gantry-pre.yaml
     permissions:
       contents: read
@@ -38,10 +41,23 @@ jobs:
       jobs: ${{ inputs.pre }}
       mode: ${{ inputs.mode }}
       date: ${{ inputs.date }}
+  cache_pre:
+    if: inputs.mode == 'dev' && inputs.cache_pre != 'null'
+    uses: ./.github/workflows/gantry-cache-pre.yaml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      jobs: ${{ inputs.cache_pre }}
+      date: ${{ inputs.date }}
   build:
-    needs: pre
-    if: ${{ !cancelled() && (needs.pre.result == 'success' ||
-      (!inputs.has_pre && needs.pre.result == 'skipped')) }}
+    needs: [pre, cache_pre]
+    if: >-
+      ${{ !cancelled() &&
+      (needs.pre.result == 'success' ||
+      (inputs.pre == 'null' && needs.pre.result == 'skipped')) &&
+      (needs.cache_pre.result == 'success' ||
+      (inputs.cache_pre == 'null' && needs.cache_pre.result == 'skipped')) }}
     name: ${{ fromJSON(inputs.build).name }}
     runs-on: ${{ fromJSON(inputs.build).runner }}
     timeout-minutes: ${{ fromJSON(inputs.build).timeout }}
@@ -63,9 +79,14 @@ jobs:
       - uses: ./.github/actions/setup-gantry
         with:
           podman: "true"
+      - uses: ./.github/actions/login-ghcr
+        if: inputs.registry_cache
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build container images
         run: gantry build
       - uses: ./.github/actions/login-ghcr
+        if: ${{ !inputs.registry_cache }}
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish container images

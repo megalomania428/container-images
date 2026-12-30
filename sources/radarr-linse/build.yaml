@@ -1,5 +1,6 @@
 ---
 version: "001"
+registry_cache: true
 params:
   LS_TAG: 7.0.3.10918-ls331
 upstream:

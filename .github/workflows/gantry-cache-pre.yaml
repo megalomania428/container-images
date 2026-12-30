@@ -1,0 +1,43 @@
+---
+name: Source tests that export cache
+on:
+  workflow_call:
+    inputs:
+      jobs:
+        type: string
+        required: true
+      date:
+        type: string
+        required: true
+permissions: {}
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.jobs) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GANTRY_MODE: dev
+      GANTRY_DATE: ${{ inputs.date }}
+      GANTRY_SOURCES: ${{ matrix.source }}
+      GANTRY_TARGET: ${{ matrix.target }}
+      GANTRY_VERSION_SUFFIX: ${{ format('{0}.{1}', github.run_number,
+        github.run_attempt) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gantry
+        with:
+          podman: "true"
+      - uses: ./.github/actions/login-ghcr
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and cache the test stage
+        run: gantry build
