@@ -47,3 +47,8 @@ patches:
 tests:
   pre:
     stage: test
+    jobs:
+      - name: stage-fixtures
+        host: true
+        steps:
+          - bash sources/transmission-debian13/test/stage.sh

@@ -106,11 +106,16 @@ Gantry prepares `sources/<name>/_shared` in this order: assets, prepare, upstrea
 
 `tests.pre` and `tests.post` can each define a main job and named jobs under `jobs`. The targets are `pre`, `post`, `pre-<name>`, and `post-<name>`. Job names use lowercase ASCII letters, digits, underscores, and hyphens, beginning with a letter or digit. The default runner is `ubuntu-24.04` and the default timeout is 22 minutes.
 
-- A pre job either builds a `stage` of the Dockerfile or runs `steps` in its declared `image` after the upstream checkout and patches.
+- A pre job builds a Dockerfile `stage`, runs `steps` in an `image`, or runs `steps` on the runner with `host: true`.
+  - Container steps run after checkout and patches. The repository and any external checkouts are mounted read-only.
+  - Runner steps get no checkout or patches from gantry. `host: true` cannot be combined with `image`, `stage`, or `appimage`.
+  - Named pre jobs inherit the section’s image by default, not its `host` setting. An explicit `host: true` opts out of the inherited image.
 - A container post job runs `steps` on the host. It checks the source image unless `image` names an extra image. Outside `skip`, gantry pulls the tag of the build being tested, not `latest`.
 - A post job with `appimage: true` runs steps against the built AppImage instead of a container image.
 
-Steps run in order from the repository root and stop on failure. Container test steps receive `GANTRY_SOURCE`, `GANTRY_TARGET`, `GANTRY_VERSION`, `GANTRY_REGISTRY`, `GANTRY_SOURCE_DIR`, and `GANTRY_PARAM_<NAME>`. In pre steps, `GANTRY_UPSTREAM_DIR` is set only for a single checkout. Post steps get `GANTRY_IMAGE`; AppImage test steps get `GANTRY_APPIMAGE_FILE` and an empty `GH_TOKEN`.
+Steps run in order from the repository root and stop on failure. Container test steps and pre steps on the runner receive `GANTRY_SOURCE`, `GANTRY_TARGET`, `GANTRY_VERSION`, `GANTRY_REGISTRY`, `GANTRY_SOURCE_DIR`, and `GANTRY_PARAM_<NAME>`.
+
+Gantry sets `GANTRY_UPSTREAM_DIR` for container pre steps only when they have one upstream checkout. Post steps get `GANTRY_IMAGE`; AppImage test steps get `GANTRY_APPIMAGE_FILE` and an empty `GH_TOKEN`.
 
 ## CI and release flow
 

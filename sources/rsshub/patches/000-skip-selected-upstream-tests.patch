@@ -1,45 +1,6 @@
-diff -ruN -x .git a/.dockerignore b/.dockerignore
---- a/.dockerignore	2026-12-29 16:36:19.115556643 +0000
-+++ b/.dockerignore	2026-12-29 16:36:24.119666473 +0000
-@@ -6,7 +6,6 @@
- .vscode
- app-minimal
- coverage
--eslint-plugins
- node_modules
- test
- 
-@@ -16,7 +15,6 @@
- .editorconfig
- .env*
- .eslint*
--.gitignore
- .markdownlint.jsonc
- .(yarn|npm|nvm)rc
- *.md
-@@ -34,7 +32,6 @@
- package-lock.json
- tsdown-lib.config.ts
- tsdown-vercel.config.ts
--vitest.config.ts
- vercel.json
- 
- # git but keep the git commit hash
-diff -ruN -x .git a/Dockerfile b/Dockerfile
---- a/Dockerfile	2026-12-29 16:36:19.123556818 +0000
-+++ b/Dockerfile	2026-12-29 17:02:42.700604331 +0000
-@@ -71,7 +71,7 @@
- RUN \
-     set -ex && \
-     pnpm build && \
--    rm -rf /app/lib && \
-+    rm -rf /app/lib /app/vitest.config.ts /app/eslint-plugins /app/.gitignore && \
-     cp /app/scripts/docker/minify-docker.js /minifier/ && \
-     export PROJECT_ROOT=/app && \
-     node /minifier/minify-docker.js && \
 diff -ruN -x .git a/lib/app.test.ts b/lib/app.test.ts
---- a/lib/app.test.ts	2026-12-29 16:36:19.135557082 +0000
-+++ b/lib/app.test.ts	2026-12-29 16:36:24.119666473 +0000
+--- a/lib/app.test.ts	2026-12-30 09:38:40.502624777 +0000
++++ b/lib/app.test.ts	2026-12-30 09:43:58.226190159 +0000
 @@ -18,7 +18,7 @@
  });
  
@@ -50,8 +11,8 @@ diff -ruN -x .git a/lib/app.test.ts b/lib/app.test.ts
          await app.request('/test/httperror');
  
 diff -ruN -x .git a/lib/errors/index.test.ts b/lib/errors/index.test.ts
---- a/lib/errors/index.test.ts	2026-12-29 16:36:19.139557169 +0000
-+++ b/lib/errors/index.test.ts	2026-12-29 16:36:24.119666473 +0000
+--- a/lib/errors/index.test.ts	2026-12-30 09:38:40.502624777 +0000
++++ b/lib/errors/index.test.ts	2026-12-30 09:43:58.226190159 +0000
 @@ -26,12 +26,16 @@
  });
  
@@ -85,8 +46,8 @@ diff -ruN -x .git a/lib/errors/index.test.ts b/lib/errors/index.test.ts
          await app.request('/thisDoesNotExist');
          const response = await app.request('/');
 diff -ruN -x .git a/lib/middleware/cache.test.ts b/lib/middleware/cache.test.ts
---- a/lib/middleware/cache.test.ts	2026-12-29 16:36:19.143557257 +0000
-+++ b/lib/middleware/cache.test.ts	2026-12-29 16:36:24.119666473 +0000
+--- a/lib/middleware/cache.test.ts	2026-12-30 09:38:40.510624966 +0000
++++ b/lib/middleware/cache.test.ts	2026-12-30 09:43:58.226190159 +0000
 @@ -37,109 +37,117 @@
  };
  
@@ -308,8 +269,8 @@ diff -ruN -x .git a/lib/middleware/cache.test.ts b/lib/middleware/cache.test.ts
          const cache = (await import('@/utils/cache')).default;
          await cache.clients.redisClient!.quit();
 diff -ruN -x .git a/lib/utils/cache/index.test.ts b/lib/utils/cache/index.test.ts
---- a/lib/utils/cache/index.test.ts	2026-12-29 16:36:20.635589994 +0000
-+++ b/lib/utils/cache/index.test.ts	2026-12-29 16:36:24.119666473 +0000
+--- a/lib/utils/cache/index.test.ts	2026-12-30 09:38:41.942658965 +0000
++++ b/lib/utils/cache/index.test.ts	2026-12-30 09:43:58.226190159 +0000
 @@ -66,24 +66,28 @@
          expect(fetcher).toHaveBeenCalledTimes(1);
      });
@@ -376,8 +337,8 @@ diff -ruN -x .git a/lib/utils/cache/index.test.ts b/lib/utils/cache/index.test.t
          const cache = (await import('@/utils/cache')).default;
          const key = `rsshub-test:atomic-claim:${backend}`;
 diff -ruN -x .git a/lib/utils/playwright-utils.test.ts b/lib/utils/playwright-utils.test.ts
---- a/lib/utils/playwright-utils.test.ts	2026-12-29 16:36:20.647590258 +0000
-+++ b/lib/utils/playwright-utils.test.ts	2026-12-29 16:36:24.123666561 +0000
+--- a/lib/utils/playwright-utils.test.ts	2026-12-30 09:38:41.954659250 +0000
++++ b/lib/utils/playwright-utils.test.ts	2026-12-30 09:43:58.230190254 +0000
 @@ -68,35 +68,47 @@
          }
      });
@@ -456,8 +417,8 @@ diff -ruN -x .git a/lib/utils/playwright-utils.test.ts b/lib/utils/playwright-ut
 +    );
  });
 diff -ruN -x .git a/lib/utils/playwright.test.ts b/lib/utils/playwright.test.ts
---- a/lib/utils/playwright.test.ts	2026-12-29 16:36:20.647590258 +0000
-+++ b/lib/utils/playwright.test.ts	2026-12-29 16:36:24.123666561 +0000
+--- a/lib/utils/playwright.test.ts	2026-12-30 09:38:41.954659250 +0000
++++ b/lib/utils/playwright.test.ts	2026-12-30 09:43:58.230190254 +0000
 @@ -102,42 +102,50 @@
  });
  
@@ -546,8 +507,8 @@ diff -ruN -x .git a/lib/utils/playwright.test.ts b/lib/utils/playwright.test.ts
  
  describe('getPlaywrightPage (mocked)', () => {
 diff -ruN -x .git a/lib/worker.test.ts b/lib/worker.test.ts
---- a/lib/worker.test.ts	2026-12-29 16:36:20.655590433 +0000
-+++ b/lib/worker.test.ts	2026-12-29 16:36:24.123666561 +0000
+--- a/lib/worker.test.ts	2026-12-30 09:38:41.962659439 +0000
++++ b/lib/worker.test.ts	2026-12-30 09:43:58.230190254 +0000
 @@ -154,9 +154,13 @@
              expect(response.status).toBeGreaterThanOrEqual(400);
          }, 30000);

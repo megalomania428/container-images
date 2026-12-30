@@ -180,6 +180,44 @@ func TestPreSteps_dryRunName(t *testing.T) {
 	}
 }
 
+func TestRun_preHost(t *testing.T) {
+	root := t.TempDir()
+	podman := fakePodman(t, "exit 125\n")
+	t.Setenv("GANTRY_UPSTREAM_DIR", filepath.Join(root, "stale"))
+	t.Setenv("GANTRY_IMAGE", "stale-image")
+	t.Setenv("HOST_TEST_SENTINEL", "kept")
+	const target = "pre-fixtures"
+	recipe := &manifest.Recipe{
+		Name: "x",
+		Upstream: []manifest.Checkout{{
+			URL: filepath.Join(root, "missing"), Ref: "v1", Dir: "upstream",
+		}},
+		Jobs: []manifest.TestJob{{Name: target, Host: true, Steps: []string{
+			`[[ ! -v GANTRY_UPSTREAM_DIR && ! -v GANTRY_IMAGE ]]
+[[ $HOST_TEST_SENTINEL == kept ]]
+printf '%s' "$GANTRY_SOURCE:$GANTRY_TARGET" > ran`,
+			`[[ -f ran ]] && exit 42`,
+			`touch should-not-run`,
+		}}},
+	}
+	err := Run(t.Context(), root, &images.Env{Target: target}, recipe)
+	if err == nil || !strings.Contains(err.Error(), "step 2:") ||
+		!strings.Contains(err.Error(), "exit status 42") {
+		t.Fatalf("got %v, want the second step's exit status", err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "ran"))
+	if err != nil || string(data) != "x:"+target {
+		t.Fatalf("runner step: got %q, err %v", data, err)
+	}
+	for _, path := range []string{
+		filepath.Join(root, "should-not-run"), filepath.Join(podman, "calls"),
+	} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("unexpected access to %q: %v", path, err)
+		}
+	}
+}
+
 // mountingPodman puts a podman on PATH that runs the step in fs, a container file
 // system holding nothing but copies of the volumes.
 func mountingPodman(t *testing.T) (fs string) {
@@ -205,7 +243,8 @@ done
 [[ $2 == image ]]
 shift 2
 for volume in "${volumes[@]}"; do
-target=$fs${volume#*:}
+target=${volume#*:}
+target=$fs${target%:ro}
 mkdir -p -- "$target"
 cp -a -- "${volume%%:*}/." "$target"
 # An absolute link must lead inside the container, not to the host.
@@ -301,7 +340,7 @@ func TestRun_preExternalMounts(t *testing.T) {
 				t.Fatal(err)
 			}
 			shared := filepath.Join(sourceDir, "_shared")
-			want := []string{root + ":" + root}
+			want := []string{root + ":" + root + ":ro"}
 			var target string
 			if tt.link != nil {
 				target = tt.link(shared, outside)
@@ -340,7 +379,7 @@ func TestRun_preExternalMounts(t *testing.T) {
 			if tt.link != nil {
 				for _, dir := range slices.Sorted(slices.Values(tt.dirs)) {
 					want = append(want,
-						filepath.Join(outside, dir)+":"+filepath.Join(target, dir))
+						filepath.Join(outside, dir)+":"+filepath.Join(target, dir)+":ro")
 				}
 			}
 			out := filepath.Join(t.TempDir(), "out")

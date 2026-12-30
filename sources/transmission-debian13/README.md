@@ -11,10 +11,10 @@ The `pre` job runs the Transmission and msmtp suites on the compiled trees. The 
 GANTRY_SOURCES=transmission-debian13 GANTRY_TARGET=pre gantry build
 ```
 
-The `pre` stage fails unless each suite reports a passed test. Light fixtures check this with podman, without building the pinned sources:
+The `pre` stage fails unless each suite reports a passed test. In parallel, `pre-stage-fixtures` uses Podman on the runner to check this rule with fixtures instead of building the pinned sources. Gantry does not prepare an upstream checkout for that job.
 
 ```bash
-sources/transmission-debian13/test/stage.sh
+GANTRY_SOURCE=transmission-debian13 GANTRY_TARGET=pre-stage-fixtures gantry test
 ```
 
 A finished torrent sends mail through `/usr/local/bin/transmail.sh` → `mutt` → `/usr/bin/msmtpq` → `msmtp`.

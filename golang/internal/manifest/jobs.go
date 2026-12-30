@@ -32,6 +32,7 @@ type TestSection struct {
 	Timeout  int       `yaml:"timeout"`
 	Stage    string    `yaml:"stage"`
 	Image    string    `yaml:"image"`
+	Host     bool      `yaml:"host"`
 	AppImage bool      `yaml:"appimage"`
 	Steps    []string  `yaml:"steps"`
 	Jobs     []TestJob `yaml:"jobs"`
@@ -52,6 +53,8 @@ type TestJob struct {
 	// tests, the main one by default; the AppImage variant is not published, so there
 	// the name stays without TagSuffix.
 	Image string `yaml:"image"`
+	// Host runs a pre job on the runner and is never inherited from its section.
+	Host bool `yaml:"host"`
 	// AppImage makes a post job test the AppImage instead of an image.
 	AppImage bool `yaml:"appimage"`
 	// Steps are bash scripts passed as they are, without references.
@@ -90,6 +93,7 @@ func (r *Recipe) expandJobs(kind string, s *TestSection,
 		Timeout:  cmp.Or(s.Timeout, 22),
 		Stage:    s.Stage,
 		Image:    s.Image,
+		Host:     s.Host,
 		AppImage: s.AppImage,
 		Steps:    s.Steps,
 	}
@@ -108,7 +112,7 @@ func (r *Recipe) expandJobs(kind string, s *TestSection,
 			}
 			job.Runner = cmp.Or(job.Runner, section.Runner)
 			job.Timeout = cmp.Or(job.Timeout, section.Timeout)
-			if job.Image == "" && job.Stage == "" && !job.AppImage {
+			if !job.Host && job.Image == "" && job.Stage == "" && !job.AppImage {
 				job.Image, job.AppImage = section.Image, section.AppImage
 			}
 		}
@@ -131,6 +135,8 @@ func (r *Recipe) expandJobs(kind string, s *TestSection,
 func (r *Recipe) checkPre(job *TestJob, field string,
 	bad func(field, why string) error) error {
 	switch {
+	case job.Host && (job.Image != "" || job.Stage != "" || job.AppImage):
+		return bad(field+".host", "cannot be combined with image, stage or appimage")
 	case job.AppImage:
 		return bad(field+".appimage", "only a post job tests the AppImage")
 	case job.Stage != "" && len(job.Steps) > 0:
@@ -141,7 +147,7 @@ func (r *Recipe) checkPre(job *TestJob, field string,
 		return bad(field+".stage", "must be a stage name")
 	case job.Stage != "" && job.Image != "":
 		return bad(field+".image", "only steps run in an image")
-	case job.Stage != "":
+	case job.Stage != "" || job.Host:
 		return nil
 	case job.Image == "" || strings.ContainsAny(job.Image, " \t\r\n"):
 		return bad(field+".image", "steps need the image they run in")
@@ -153,6 +159,8 @@ func (r *Recipe) checkPre(job *TestJob, field string,
 func (r *Recipe) checkPost(job *TestJob, field string,
 	bad func(field, why string) error) error {
 	switch {
+	case job.Host:
+		return bad(field+".host", "only a pre job selects the runner with host")
 	case job.Stage != "":
 		return bad(field+".stage", "only a pre job builds a stage")
 	case len(job.Steps) == 0:

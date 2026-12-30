@@ -66,6 +66,47 @@ func TestJobs(t *testing.T) {
 		t.Fatal("found a job without its prefix")
 	}
 }
+func TestPreJobsHost(t *testing.T) {
+	for _, tt := range []struct {
+		name, recipe string
+		want         []TestJob
+	}{
+		{
+			name: "explicit runner and inherited image",
+			recipe: "upstream: [{url: u, ref: r}]\ntests:\n  pre:\n" +
+				"    image: 'node:26'\n    steps: [a]\n    jobs:\n" +
+				"    - {name: same, host: false, steps: [b]}\n" +
+				"    - {name: fixtures, host: true, steps: [c]}\n",
+			want: []TestJob{
+				{Name: "pre", Image: "node:26", Steps: []string{"a"}},
+				{Name: "pre-same", Image: "node:26", Steps: []string{"b"}},
+				{Name: "pre-fixtures", Host: true, Steps: []string{"c"}},
+			},
+		},
+		{
+			name:   "runner without upstream",
+			recipe: "tests: {pre: {host: true, steps: [a]}}\n",
+			want:   []TestJob{{Name: "pre", Host: true, Steps: []string{"a"}}},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, err := Load(tree(t, map[string]string{
+				"sources/x/build.yaml": good + tt.recipe,
+			}), "x")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range tt.want {
+				tt.want[i].Runner = "ubuntu-24.04"
+				tt.want[i].Timeout = 22
+			}
+			if !reflect.DeepEqual(r.Jobs, tt.want) {
+				t.Fatalf("jobs: got %+v; want %+v", r.Jobs, tt.want)
+			}
+		})
+	}
+}
+
 func TestJobErrors(t *testing.T) {
 	for _, tt := range []struct{ name, tests, want string }{
 		{"unknown key", "post: {steps: [a], secrets: [b]}", "tests.post.secrets: line 2"},
@@ -88,6 +129,13 @@ func TestJobErrors(t *testing.T) {
 		{"steps without an image", "pre: {steps: [a]}", "tests.pre.image: steps need"},
 		{"steps without an upstream", "pre: {image: b, steps: [a]}", "tests.pre.steps: "},
 		{"appimage before the build", "pre: {appimage: true}", "tests.pre.appimage: "},
+		{"host image", "pre: {host: true, image: b, steps: [a]}", "tests.pre.host: "},
+		{"host stage", "pre: {host: true, stage: a}", "tests.pre.host: "},
+		{"host appimage", "pre: {host: true, appimage: true}", "tests.pre.host: "},
+		{"host post", "post: {host: true, steps: [a]}", "tests.post.host: "},
+		{"host without steps", "pre: {host: true}", "tests.pre: needs either"},
+		{"host is not inherited", "pre: {host: true, steps: [a], " +
+			"jobs: [{name: b, steps: [b]}]}", "tests.pre.jobs[0].image: steps need"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := Load(tree(t, map[string]string{

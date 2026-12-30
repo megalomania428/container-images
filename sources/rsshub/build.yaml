@@ -12,28 +12,12 @@ context: _shared/upstream
 tests:
   pre:
     image: docker.io/library/node:26-trixie
-    # The project is mounted at its host path, maybe /app or /root, so all that a step
-    # writes goes into a new directory right under /, outside any project but / itself.
     steps:
       - |
-        if [[ . -ef / ]]; then
-          echo 'the project is mounted at /, no private directory' >&2
-          exit 1
-        fi
-        root=$(mktemp -d /app-XXXXXXXXXX)
-        app=${root}/checkout
-        export HOME=${root}/home TMPDIR=${root}/tmp
-        export XDG_CACHE_HOME=${root}/cache XDG_CONFIG_HOME=${root}/config
-        export XDG_DATA_HOME=${root}/data XDG_STATE_HOME=${root}/state
-        export npm_config_cache=${root}/cache/npm npm_config_prefix=${root}/npm
-        export COREPACK_HOME=${root}/corepack XDG_RUNTIME_DIR=${root}/run
-        export PNPM_HOME=${root}/pnpm pnpm_config_store_dir=${root}/pnpm/store
-        export PATH=${root}/bin:${root}/npm/bin:${PATH}
-        mkdir "${app}" "${HOME}" "${TMPDIR}" "${root}/bin"
-        mkdir -m 700 "${XDG_RUNTIME_DIR}"
+        app=$(mktemp -d /app-XXXXXXXXXX)
         cd "${app}"
         npm install -g corepack@latest
-        corepack enable --install-directory "${root}/bin" pnpm
+        corepack enable pnpm
         manifests=(tsconfig.json patches pnpm-workspace.yaml pnpm-lock.yaml package.json)
         (
           cd "${GANTRY_UPSTREAM_DIR}"

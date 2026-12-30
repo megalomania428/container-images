@@ -61,6 +61,9 @@ func environment(sourceDir string, env *images.Env, recipe *manifest.Recipe) []s
 
 func pre(ctx context.Context, runner *run.Runner, root, sourceDir string,
 	recipe *manifest.Recipe, job *manifest.TestJob, vars []string) error {
+	if job.Host {
+		return hostSteps(ctx, runner, root, vars, job.Steps)
+	}
 	if err := upstream.Checkout(ctx, root, recipe); err != nil {
 		return fmt.Errorf("checkout: %w", err)
 	}
@@ -73,7 +76,7 @@ func pre(ctx context.Context, runner *run.Runner, root, sourceDir string,
 	}
 	args := []string{"run", "--rm", "--network", "host"}
 	for _, volume := range append([]string{root + ":" + root}, mounts...) {
-		args = append(args, "-v", volume)
+		args = append(args, "-v", volume+":ro")
 	}
 	args = append(args, "-w", root)
 	if len(recipe.Upstream) == 1 {
@@ -86,6 +89,24 @@ func pre(ctx context.Context, runner *run.Runner, root, sourceDir string,
 		args = append(args, "-e", value)
 	}
 	return preSteps(ctx, runner, root, job, args)
+}
+
+func hostSteps(ctx context.Context, runner *run.Runner, root string,
+	vars, steps []string) error {
+	// These paths are outputs of other test modes and may be stale in the caller.
+	for i, script := range steps {
+		command := run.Command{
+			Name: "env",
+			Args: []string{"-u", "GANTRY_UPSTREAM_DIR", "-u", "GANTRY_IMAGE",
+				"bash", "-euo", "pipefail", "-c", script},
+			Dir: root,
+			Env: vars,
+		}
+		if err := runner.Run(ctx, command); err != nil {
+			return fmt.Errorf("step %d: %w", i+1, err)
+		}
+	}
+	return nil
 }
 
 func preSteps(ctx context.Context, runner *run.Runner, root string,

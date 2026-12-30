@@ -2,7 +2,7 @@
 
 # AI Review container
 
-The `pre` job runs upstream `pytest` against the patched checkout in the same Python image used by the build. The final image neither runs the tests nor contains their success marker.
+The `pre` job mounts the repository and checkout read-only in the build’s Python image. It runs upstream `pytest` in a writable copy of the patched checkout. The final image neither runs the tests nor contains their success marker.
 
 From the repository root:
 

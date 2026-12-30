@@ -12,9 +12,9 @@ The container listens on port `1200`; the upstream health check endpoint is `/he
 
 Files from `patches/` are applied in filename order before the build.
 
-### 000-upstream-tests-in-build.patch
+### 000-skip-selected-upstream-tests.patch
 
-The `pre` job installs dependencies and runs `pnpm build:routes` and `pnpm test` (format and coverage checks) in the Node image. It uses the full patched checkout rather than the filtered image build context.
+The `pre` job mounts the repository and checkout read-only in the Node image. It installs dependencies and runs `pnpm build:routes` and `pnpm test` (format and coverage checks) in a writable copy of the full patched checkout.
 
 From the repository root:
 
@@ -22,7 +22,7 @@ From the repository root:
 GANTRY_SOURCE=rsshub GANTRY_TARGET=pre gantry test
 ```
 
-The final image build does not run these checks. Moving them left its build context as under the previous patch: this patch still adds `vitest.config.ts`, `eslint-plugins` and `.gitignore` to it and removes them after `pnpm build`.
+The final image build does not run these checks and uses the upstream `.dockerignore`.
 
 The pre job sets `RSSHUB_BUILD_TEST=1` to skip tests that need Redis, a browser or the internet, and tests that fail on unchanged upstream. Without this setting they run as before. Skipped in the pre job:
 

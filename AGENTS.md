@@ -121,7 +121,10 @@ Use `container: false` and an `appimage` section in `build.yaml`. Gantry builds 
 
 ## Test jobs of recipes
 
-- Use `tests.pre` for checks before the build. A job builds a Dockerfile `stage` or runs `steps` in its declared `image` after checkout and patches.
+- Use `tests.pre` for checks before the build. A job builds a Dockerfile `stage` or runs `steps`.
+  - Container steps (`image`) run after checkout and patches. The project and any external checkouts are mounted read-only.
+  - Runner steps (`host: true`) run without checkout or patch preparation. Do not combine `host: true` with `image`, `stage`, or `appimage`.
+  - A named pre job inherits the section’s image unless it explicitly chooses a stage, an image, or `host: true`. The `host` setting is not inherited.
 - Use `tests.post` for checks on the built output. A container job gets `GANTRY_IMAGE` for the main or an extra image. An AppImage job sets `appimage: true` and gets `GANTRY_APPIMAGE_FILE`.
 - Each section can have a main job and named `jobs`. Jobs in a section run in parallel in CI; steps within a job run in order and a nonzero exit fails the job.
 - A build waits for its pre jobs. For a source publishing both formats, pre runs only in the container chain. Post jobs run after publication in their own chain and test that build's output.
