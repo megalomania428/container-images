@@ -48,7 +48,7 @@ from pip._vendor.distlib.scripts import ScriptMaker
 ScriptMaker._build_shebang = lambda self, exe, post: b'#!/usr/bin/env python3' + post + b'\n'
 SITECUSTOMIZE_EOF
 echo "Upgrading pip, setuptools, wheel…"
-bin/python -m pip install --upgrade --force-reinstall pip setuptools wheel
+pip_install --upgrade --force-reinstall pip setuptools wheel
 # libcst wheels require newer glibc than the builder, so compile from source.
 echo 'Installing Rust toolchain…'
 rust_dir="$(mktemp -d -p /var/tmp)"
@@ -63,7 +63,7 @@ for component in rustc rust-std cargo; do
 done
 export PATH="${rust_dir}/toolchain/bin:${PATH}"
 echo 'Installing ansible packages from requirements.txt…'
-bin/python -m pip install -r "$REQUIREMENTS"
+pip_install -r "$REQUIREMENTS"
 # Bundle Python runtime libraries
 echo "Bundling Python runtime libraries…"
 read -ra _pkg_array <<<"$(python_runtime_packages)"

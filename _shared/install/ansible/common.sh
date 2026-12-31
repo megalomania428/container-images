@@ -2,6 +2,26 @@
 # cspell:ignore appdir debootstrap dosfstools fdisk fsprogs libbz libdl libm libreadline
 # cspell:ignore librt pkgs wininst xfsprogs zstd
 
+# Runs pip of the Python in the current directory. pip does not retry a TLS error while it
+# reads the index: it takes the package for one without versions.
+pip_install() {
+  local attempt rc
+  for attempt in 1 2 3; do
+    rc=0
+    # Cargo runs inside pip when a package builds Rust code.
+    PIP_RETRIES=7 PIP_TIMEOUT=30 CARGO_NET_RETRY=5 CARGO_HTTP_TIMEOUT=60 \
+      CARGO_HTTP_LOW_SPEED_LIMIT=1024 bin/python -m pip install "$@" || rc=$?
+    if [[ "$rc" -eq 0 ]]; then
+      return 0
+    fi
+    printf 'pip install failed with exit code %s, attempt %s of 3\n' "$rc" "$attempt" >&2
+    if [[ "$attempt" -lt 3 ]]; then
+      sleep 11
+    fi
+  done
+  return "$rc"
+}
+
 cleanup_python_packages() {
   local python_root="$1"
   echo "Cleaning up Python packages…"

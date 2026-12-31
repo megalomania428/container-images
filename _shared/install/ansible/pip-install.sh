@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -ueo pipefail
-env_dir="${PYENV_ROOT}/versions/${PYENV_VERSION_PYTHON}"
-cd "${env_dir}"
-bin/python -m pip install --upgrade pip
-bin/python -m pip install -r /files/requirements.txt
-
 # Source common functions
 # shellcheck disable=SC1091
 source /files/common.sh
+env_dir="${PYENV_ROOT}/versions/${PYENV_VERSION_PYTHON}"
+cd "${env_dir}"
+pip_install --upgrade pip
+pip_install -r /files/requirements.txt
 
 # Extract ansible version from TAG
 ANSIBLE_VERSION="${TAG#ansible-}"

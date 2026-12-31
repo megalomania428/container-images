@@ -148,8 +148,7 @@ func (c *clone) checkout(ctx context.Context) error {
 	if err := c.dropMovedSubmodules(ctx); err != nil {
 		return err
 	}
-	return c.git(ctx, append([]string{"submodule", "update", "--init", "--"},
-		c.Submodules...)...)
+	return c.updateSubmodules(ctx)
 }
 
 // refuse protects what a removal or a reset of the clone would break.
@@ -354,14 +353,26 @@ func locked(dir string) bool {
 }
 
 func (c *clone) create(ctx context.Context) error {
-	if err := os.RemoveAll(c.path); err != nil {
-		return err
-	}
 	if c.Depth > 0 {
+		if err := os.RemoveAll(c.path); err != nil {
+			return err
+		}
 		return c.cloneShallow(ctx)
 	}
 	// GitClone always passes --branch, which does not take a commit.
-	return runGit(ctx, "", "clone", "--", c.URL, c.path)
+	return c.retry(ctx, "clone", func(ctx context.Context) (bool, error) {
+		// git refuses a directory with leftovers of a failed attempt.
+		if err := os.RemoveAll(c.path); err != nil {
+			return true, err
+		}
+		// Unlike git clone, ls-remote reads the configuration of a repository around the
+		// working directory, unless GIT_DIR names none.
+		err := lsRemote(ctx, "", []string{"GIT_DIR=" + os.DevNull}, "--", c.URL, "HEAD")
+		if err != nil {
+			return false, err
+		}
+		return false, runGit(ctx, "", []string{"clone", "--", c.URL, c.path})
+	})
 }
 
 // update resets the clone to what a new one would hold.
@@ -395,15 +406,25 @@ func (c *clone) update(ctx context.Context) error {
 	}
 	// With --tags instead, a tag removed from origin would stay and hide a branch.
 	// Submodules would be fetched from the urls of an earlier run.
-	return c.git(ctx, "fetch", "--prune", "--no-recurse-submodules", "origin",
-		"+refs/heads/*:refs/remotes/origin/*", "+refs/tags/*:refs/tags/*")
+	return c.retry(ctx, "fetch", func(ctx context.Context) (bool, error) {
+		if err := lsRemote(ctx, c.path, nil, "origin", "HEAD"); err != nil {
+			return false, err
+		}
+		return false, c.git(ctx, "fetch", "--prune", "--no-recurse-submodules", "origin",
+			"+refs/heads/*:refs/remotes/origin/*", "+refs/tags/*:refs/tags/*")
+	})
 }
 
 // fetchTag fetches the tag of a shallow clone alone: the tags git follows by default
 // would bring back history beyond the depth.
 func (c *clone) fetchTag(ctx context.Context) error {
-	err := c.git(ctx, "fetch", "--force", "--no-tags", "--no-recurse-submodules", "--depth",
-		fmt.Sprint(c.Depth), "origin", "tag", c.Ref)
+	err := c.retry(ctx, "fetch", func(ctx context.Context) (bool, error) {
+		if missing, err := c.checkTag(ctx); err != nil {
+			return missing, err
+		}
+		return false, c.git(ctx, "fetch", "--force", "--no-tags",
+			"--no-recurse-submodules", "--depth", fmt.Sprint(c.Depth), "origin", "tag", c.Ref)
+	})
 	if err != nil {
 		return c.notTag(err)
 	}

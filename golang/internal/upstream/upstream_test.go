@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/megalomania428/container-images/golang/internal/manifest"
 	ci "github.com/megalomania428/go-lib-ci"
@@ -37,6 +38,10 @@ func newFixture(t *testing.T) *fixture {
 			}
 		}
 	}
+	backoff := retryBackoff
+	t.Cleanup(func() { retryBackoff = backoff })
+	retryBackoff.MaxRetries = 3
+	retryBackoff.BackoffInitial, retryBackoff.BackoffCap = time.Millisecond, time.Millisecond
 	temp, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -880,7 +885,7 @@ func TestCheckout_renamed(t *testing.T) {
 		f.clone()
 		moved := f.origin + "-moved"
 		f.must(os.Rename(f.origin, moved))
-		f.refused("git fetch: ")
+		f.refused("git ls-remote: ")
 		f.must(os.Rename(moved, f.origin))
 		f.check(f.tag1, true)
 	})

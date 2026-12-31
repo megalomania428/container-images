@@ -2,21 +2,43 @@
 package upstream
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
+	"time"
 
 	ci "github.com/megalomania428/go-lib-ci"
 )
 
+// retryBackoff keeps the defaults of go-lib-ci. Tests shorten it.
+var retryBackoff ci.BackoffOptions
+
+// lsRemoteTimeout limits git ls-remote: the speed guard of git does not work until a
+// connection exists. Tests shorten it.
+var lsRemoteTimeout = 30 * time.Second
+
+// errNoAnswer marks a git ls-remote killed at its limit, which is worth a retry.
+var errNoAnswer = errors.New("no answer")
+
+// pipeWaitDelay limits the wait for stderr held open by children of a finished git, like
+// sessionWaitDelay of go-lib-ci. Tests shorten it.
+var pipeWaitDelay = 5 * time.Second
+
+// remoteEnv repeats what ci.GitClone sets for its own commands: go-lib-ci does not export
+// the limits of a stalled transfer.
+var remoteEnv = []string{"GIT_TERMINAL_PROMPT=0", "GIT_HTTP_LOW_SPEED_LIMIT=1024",
+	"GIT_HTTP_LOW_SPEED_TIME=60"}
+
 func (c *clone) cloneShallow(ctx context.Context) error {
-	err := runGit(ctx, "", "clone", "--branch", c.Ref, "--depth",
-		strconv.Itoa(c.Depth), "--", c.URL, c.path)
+	// GitClone passes the stdout of git on, and a dry run prints its commands there. git
+	// clone and its hooks write to stderr alone.
+	err := ci.GitClone(ctx, ci.WithGitURL(c.URL), ci.WithGitRef(c.Ref),
+		ci.WithGitDir(c.path), ci.WithGitDepth(c.Depth), ci.WithGitBackoff(retryBackoff))
 	if err != nil {
 		return c.notTag(err)
 	}
@@ -24,13 +46,104 @@ func (c *clone) cloneShallow(ctx context.Context) error {
 	return c.fetchTag(ctx)
 }
 
-func (c *clone) git(ctx context.Context, args ...string) error {
-	return runGit(ctx, c.path, args...)
+// retry repeats a git command that talks to a remote. The attempt tells whether its
+// failure is final.
+func (c *clone) retry(ctx context.Context, command string,
+	attempt func(context.Context) (bool, error)) error {
+	var final error
+	err := ci.Retry(ctx, ci.RetryOptions{
+		Name: "git " + command + " " + c.Ref, BackoffOptions: retryBackoff,
+	}, func(ctx context.Context) error {
+		stop, err := attempt(ctx)
+		// Children of a killed git may still write to the clone.
+		var exit *exec.ExitError
+		if err != nil && !errors.Is(err, errNoAnswer) &&
+			(stop || !errors.As(err, &exit) || !exit.Exited()) {
+			// Retry has no public way to stop at an error.
+			final = err
+			return nil
+		}
+		return err
+	})
+	if final != nil {
+		return final
+	}
+	return err
 }
 
-func runGit(ctx context.Context, dir string, args ...string) error {
-	err := ci.RunCommand(ctx, ci.WithCommand("git", args...), ci.WithCommandDir(dir),
-		ci.WithCommandStdout(os.Stderr))
+// checkTag fails without the tag in origin and tells whether that is the reason: git
+// fetch exits with the same code for a missing tag and for a network failure.
+func (c *clone) checkTag(ctx context.Context) (bool, error) {
+	err := lsRemote(ctx, c.path, nil, "--exit-code", "--tags", "origin", "refs/tags/"+c.Ref)
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && exit.ExitCode() == 2, err
+}
+
+// lsRemote asks a remote for an answer within lsRemoteTimeout, ahead of a command that
+// has no such limit. The list of refs is dropped.
+func lsRemote(ctx context.Context, dir string, env []string, args ...string) error {
+	// A file, unlike a writer, does not keep RunCommand waiting for the children of a
+	// killed git.
+	null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = null.Close() }()
+	limit := lsRemoteTimeout
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	err = runGit(limited, dir, append([]string{"ls-remote"}, args...),
+		ci.WithCommandStdout(null), ci.WithCommandEnv(env...))
+	var exit *exec.ExitError
+	if err != nil && ctx.Err() == nil && limited.Err() != nil &&
+		(!errors.As(err, &exit) || !exit.Exited()) {
+		return fmt.Errorf("git ls-remote: %w in %s", errNoAnswer, limit)
+	}
+	return err
+}
+
+// updateSubmodules takes a commit that the server does not have for a final failure.
+func (c *clone) updateSubmodules(ctx context.Context) error {
+	args := append([]string{"submodule", "update", "--init", "--"}, c.Submodules...)
+	return c.retry(ctx, "submodule update", func(ctx context.Context) (bool, error) {
+		reader, writer, err := os.Pipe()
+		if err != nil {
+			return true, err
+		}
+		var stderr bytes.Buffer
+		copied := make(chan struct{})
+		go func() {
+			defer close(copied)
+			// A child of a killed git that writes past the read deadline must not block.
+			defer func() { _ = reader.Close() }()
+			// The buffer comes first: a failed write to stderr loses no output.
+			_, _ = io.Copy(io.MultiWriter(&stderr, os.Stderr), reader)
+			// What such a failure left in the pipe goes to the buffer alone.
+			_, _ = io.Copy(&stderr, reader)
+		}()
+		// Unlike a writer, a file lets RunCommand return while a child of a killed git
+		// still holds stderr.
+		err = runGit(ctx, c.path, args, ci.WithCommandStderr(writer))
+		_ = writer.Close()
+		// It fails only when the copy is over and has closed the reader.
+		_ = reader.SetReadDeadline(time.Now().Add(pipeWaitDelay))
+		<-copied
+		return strings.Contains(stderr.String(), "not our ref"), err
+	})
+}
+
+func (c *clone) git(ctx context.Context, args ...string) error {
+	return runGit(ctx, c.path, args)
+}
+
+// runGit runs git with its output on stderr, unless the options say otherwise.
+func runGit(ctx context.Context, dir string, args []string,
+	options ...ci.CommandOption) error {
+	err := ci.RunCommand(ctx, append([]ci.CommandOption{
+		ci.WithCommand("git", args...), ci.WithCommandDir(dir),
+		ci.WithCommandStdout(os.Stderr), ci.WithCommandStderr(os.Stderr),
+		ci.WithCommandEnv(remoteEnv...),
+	}, options...)...)
 	if err != nil {
 		return fmt.Errorf("git %s: %w", args[0], err)
 	}

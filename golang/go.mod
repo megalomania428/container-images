@@ -3,7 +3,7 @@ module github.com/megalomania428/container-images/golang
 go 1.27.5
 
 require (
-	github.com/megalomania428/go-lib-ci v1.0.11
+	github.com/megalomania428/go-lib-ci v1.0.12
 	gopkg.in/yaml.v3 v3.0.1
 )
 
