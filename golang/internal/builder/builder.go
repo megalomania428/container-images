@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/megalomania428/container-images/golang/internal/assets"
@@ -148,15 +149,16 @@ func (b *Builder) buildImages(ctx context.Context, r *manifest.Recipe, c *assets
 	if !s.pre {
 		tags = b.buildTags(image, r.Version, s.local)
 	}
-	mainBase := base
+	var flags []string
 	if r.RegistryCache && !s.dependency && !b.Env.AppImage {
-		flags, err := cache.Flags(b.Env, r, s.pre)
+		var err error
+		flags, err = cache.Flags(b.Env, r, s.pre)
 		if err != nil {
 			return err
 		}
-		mainBase = append(mainBase, flags...)
 	}
-	if err := b.podman(ctx, image, s.stage, c.Dir(), mainBase, tags, extra); err != nil {
+	if err := b.podman(ctx, image, s.stage, c.Dir(), base, tags, extra,
+		flags...); err != nil {
 		return err
 	}
 	if s.pre {
@@ -180,13 +182,18 @@ func (b *Builder) buildTags(image, version string, local bool) []string {
 }
 
 func (b *Builder) podman(ctx context.Context, image, stage, dir string,
-	base, tags, extra []string) error {
+	base, tags, extra []string, cacheFlags ...string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	args := buildCommand(base, tags, stage, extra, dir)
-	cmd := run.Command{Name: "podman", Dir: b.Root, Args: args}
-	if err := b.Runner.Run(ctx, cmd); err != nil {
+	args := buildCommand(append(base, cacheFlags...), tags, stage, extra, dir)
+	var err error
+	if i := slices.Index(cacheFlags, "--cache-to"); i >= 0 && !b.Runner.DryRun {
+		err = cache.Build(ctx, b.Root, args, len(base)+i, os.Stderr)
+	} else {
+		err = b.Runner.Run(ctx, run.Command{Name: "podman", Dir: b.Root, Args: args})
+	}
+	if err != nil {
 		return fmt.Errorf("build image %s: %w", image, err)
 	}
 	return nil

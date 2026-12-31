@@ -2,11 +2,8 @@
 package cache
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/megalomania428/container-images/golang/internal/images"
@@ -16,12 +13,10 @@ import (
 // The weekly schedule has one day of slack before readers go cold.
 const ttl = "192h"
 
-var runID = regexp.MustCompile(`^[1-9][0-9]*$`)
-
 // Flags applies to the main image and stage tests of a cache-enabled container.
 func Flags(env *images.Env, recipe *manifest.Recipe, pre bool) ([]string, error) {
-	prefix := strings.TrimRight(env.Registry, "/") + "/gantry-cache-v1/" + recipe.Name
-	release := prefix + "/release"
+	prefix := strings.TrimRight(env.Registry, "/") + "/gantry-cache-"
+	release := prefix + "release"
 	switch env.Mode {
 	case images.ModeRelease:
 		if !pre {
@@ -34,39 +29,20 @@ func Flags(env *images.Env, recipe *manifest.Recipe, pre bool) ([]string, error)
 		}
 		return []string{"--layers", "--no-cache", "--cache-to", release}, nil
 	case images.ModeDev:
-		id := os.Getenv("GITHUB_RUN_ID")
-		if id == "" {
+		if os.Getenv("GITHUB_ACTIONS") != "true" {
 			return nil, nil
 		}
-		if !runID.MatchString(id) {
-			return nil, errors.New("GITHUB_RUN_ID must be a positive decimal run ID")
+		dev := prefix + "devel"
+		if pre {
+			job, err := recipe.Job(env.Target)
+			if err != nil || job.Stage == "" {
+				return nil, fmt.Errorf("target %q is not a cacheable pre stage", env.Target)
+			}
+			// A cache hit must not stand in for running the tests.
+			return []string{"--layers", "--no-cache", "--cache-to", dev}, nil
 		}
-		return devFlags(env.Target, recipe.Jobs, prefix+"/dev-"+id, release, pre)
+		return []string{"--layers", "--cache-from", dev, "--cache-from", release,
+			"--cache-to", dev, "--cache-ttl", ttl}, nil
 	}
 	return nil, nil
-}
-
-func devFlags(target string, jobs []manifest.TestJob, dev, release string,
-	pre bool) ([]string, error) {
-	args := []string{"--layers"}
-	n := 0
-	for _, job := range jobs {
-		if job.Stage == "" {
-			continue
-		}
-		n++
-		// Parallel writers must not replace one another's cache tags.
-		repo := dev + "-pre-" + strconv.Itoa(n)
-		if !pre {
-			args = append(args, "--cache-from", repo)
-		} else if job.Name == target {
-			// A cache hit must not stand in for running the tests.
-			return []string{"--layers", "--no-cache", "--cache-to", repo}, nil
-		}
-	}
-	if pre {
-		return nil, fmt.Errorf("target %q is not a cacheable pre stage", target)
-	}
-	return append(args, "--cache-from", dev, "--cache-from", release,
-		"--cache-to", dev, "--cache-ttl", ttl), nil
 }

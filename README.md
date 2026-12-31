@@ -87,6 +87,10 @@ Every source has `sources/<name>/build.yaml`. `gantry check` validates all recip
 - `extra_images` – additional names and stages from the same build. These image names are unique across recipes and must not also be source names.
 - `appimage` – `image` and `script` for packaging. The script path is relative to `_shared/install/`. `appimage.variant` overrides build settings for the packaging build; `tag_suffix` selects a distinct image name.
 
+Set `registry_cache: true` only for a container recipe with a Dockerfile pre stage and a measured benefit. PR builds write `gantry-cache-devel`. Releases read cache manifests and select layers by key only from `gantry-cache-release`, where they also write. Scheduled builds refresh the release cache without reading it. Readers can reuse layers for 192 hours.
+
+When exporting a release layer, the registry may mount a blob from the development cache if its digest matches the blob the release build produced. This avoids uploading identical bytes without importing a PR layer by key. See [registry layer cache](golang/internal/cache/README.md) for retry behavior, trust, and cleanup.
+
 Template strings accept `${TAG}` (source name), `${IMAGE_VER}` (recipe version), `${REGISTRY}`, `${BUILD_DATE}`, and `${NAME}` from `params`. The parser rejects unknown references; it does not expand `version`, `include`, `params`, or Bash steps. `when` can make assets and extra images conditional on the variant or a parameter.
 
 ### Build context
