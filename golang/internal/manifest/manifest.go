@@ -143,6 +143,7 @@ type Download struct {
 	URL    string `yaml:"url"`
 	SHA256 string `yaml:"sha256"`
 	Dest   string `yaml:"dest"`
+	When   string `yaml:"when"`
 }
 
 // Extract removes Clean below _shared when set, then unpacks Archive into Dest

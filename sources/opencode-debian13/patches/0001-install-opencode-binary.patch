@@ -1,11 +1,20 @@
---- a/install/coder.sh
-+++ b/install/coder.sh
-@@ -34,6 +34,8 @@
- curl -sL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
- curl -sL "https://github.com/fullstorydev/grpcurl/releases/download/v1.9.1/grpcurl\
- _1.9.1_linux_amd64.deb" -o /files/grpcurl.deb && dpkg -i /files/grpcurl.deb
-+curl -Lo opencode --progress-bar "https://github.com/raven428/opencode-ctrl/releases/download/v1.2.16p8/opencode-v1_2_16-linux-x64"
-+chmod -v 755 /usr/local/bin/opencode
-
+diff -ruN -x .git a/install/coder.sh b/install/coder.sh
+--- a/install/coder.sh	2026-12-30 10:26:43.561089421 +0000
++++ b/install/coder.sh	2026-12-30 11:23:29.660168822 +0000
+@@ -7,7 +7,7 @@
+ # cspell:ignore runroot setcap squashfuse subgid subuid userdel userns utsns whois
+ # cspell:ignore xfsprogs zstd
+ set -ueo pipefail
+-for input in kubectl yq helm.tar.gz grpcurl.deb; do
++for input in kubectl yq helm.tar.gz grpcurl.deb opencode; do
+   if [[ ! -s "/downloads/$input" || ! -r "/downloads/$input" ]]; then
+     printf 'Missing build input: /downloads/%s; prepare recipe downloads first.\n' \
+       "$input" >&2
+@@ -79,6 +79,7 @@
+ tar -xOzf /downloads/helm.tar.gz linux-amd64/helm >helm
+ chmod 755 helm
+ dpkg -i /downloads/grpcurl.deb
++install -m 755 /downloads/opencode /usr/local/bin/opencode
+ 
  # image configuration
  rm -Rf /root

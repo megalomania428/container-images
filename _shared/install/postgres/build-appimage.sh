@@ -8,6 +8,9 @@ set -ueo pipefail
 : "${GANTRY_VERSION:?GANTRY_VERSION must be set (e.g., 000)}"
 : "${PG_MAJOR:?PG_MAJOR must come from the ENV of the build image}"
 : "${PG_JIT:?PG_JIT must come from the ENV of the build image}"
+# shellcheck source=/dev/null
+source /workspace/_shared/install/appimage-tools.sh
+require_appimage_inputs
 RECIPE='/workspace/_shared/install/postgres'
 export COMMON_SH='/workspace/_shared/install/ansible/common.sh'
 # shellcheck source=/dev/null
@@ -18,8 +21,6 @@ HOST_PACKAGES=(libc6 libgcc-s1 libstdc++6)
 APP_NAME="${GANTRY_SOURCE}-${GANTRY_VERSION}"
 APPDIR="/tmp/${APP_NAME}.AppDir"
 SHARE_DIR="${APPDIR}/usr/share/postgresql-appimage"
-TOOL_URL='https://github.com/AppImage/appimagetool/releases/latest/download'
-APPIMAGETOOL="/tmp/appimagetool-$(uname -m).AppImage"
 die() {
   echo "build-appimage.sh: $*" >&2
   exit 1
@@ -155,10 +156,7 @@ Terminal=true
 EOF
 # an empty PNG signature as the icon, like the other AppImages of the repository
 printf '\x89PNG\r\n\x1a\n' >"${APPDIR}/${APP_NAME}.png"
-echo 'Downloading appimagetool…'
-curl -fsSLm 111 -o "${APPIMAGETOOL}" "${TOOL_URL}/${APPIMAGETOOL##*/}"
-chmod +x "${APPIMAGETOOL}"
-"${APPIMAGETOOL}" "${APPDIR}" "/tmp/${APP_NAME}.AppImage"
+run_appimagetool "${APPDIR}" "/tmp/${APP_NAME}.AppImage"
 mkdir -p /output
 cp "/tmp/${APP_NAME}.AppImage" /output/
 echo "Build finished successfully: /output/${APP_NAME}.AppImage"

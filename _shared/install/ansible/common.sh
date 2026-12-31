@@ -92,14 +92,6 @@ python_runtime_packages() {
   find_package '^liblzma[0-9]+$'
 }
 
-mkosi_system_packages() {
-  printf '%s ' \
-    debootstrap systemd-container xfsprogs e2fsprogs dosfstools \
-    btrfs-progs squashfs-tools debian-archive-keyring ubuntu-keyring \
-    fdisk util-linux udev kmod zstd xz-utils cpio curl \
-    grub-pc-bin grub-common qemu-utils
-}
-
 # Returns all recursive dependencies of given packages (installed only)
 get_package_deps() {
   local packages=("$@")
@@ -136,56 +128,6 @@ is_host_lib() {
     ;;
   esac
   return 1
-}
-
-# Copies system package files into AppDir preserving paths.
-# Filter: bin/*, sbin/*, *.so*, grub modules, debootstrap scripts, keyrings.
-# Also processes all recursive deps of given packages.
-copy_system_files() {
-  local appdir="$1"
-  shift
-  local packages=("$@")
-  echo "Resolving dependencies for: ${packages[*]}"
-  local dep_str
-  dep_str="$(get_package_deps "${packages[@]}")"
-  local all_pkgs=("${packages[@]}")
-  if [[ -n "$dep_str" ]]; then
-    mapfile -t dep_arr <<<"$dep_str"
-    all_pkgs+=("${dep_arr[@]}")
-  fi
-  echo "Copying files from ${#all_pkgs[@]} packages (including deps)…"
-  for pkg in "${all_pkgs[@]}"; do
-    [[ -z "$pkg" ]] && continue
-    dpkg -l "$pkg" 2>/dev/null | grep -q '^ii' || continue
-    dpkg -L "$pkg" 2>/dev/null | while IFS= read -r src; do
-      [[ -f "$src" || -L "$src" ]] || continue
-      case "$src" in
-      */bin/* | */sbin/* | */*.so | */*.so.[0-9]* | */lib/grub/* | \
-        */share/debootstrap/* | */share/keyrings/* | */share/ubuntu-keyring/* | \
-        */share/grub/* | /etc/*)
-        if is_host_lib "$(basename "$src")"; then
-          continue
-        fi
-        dst="${appdir}${src}"
-        mkdir -p "$(dirname "$dst")"
-        if [[ -L "$src" ]]; then
-          target="$(readlink "$src")"
-          if [[ "$target" = /* ]]; then
-            # Absolute symlink: resolve to real file and copy it to dst
-            real_target="$(realpath "$src" 2>/dev/null)"
-            if [[ -f "$real_target" ]]; then
-              cp -a "$real_target" "$dst"
-            fi
-          else
-            ln -sf "$target" "$dst"
-          fi
-        else
-          cp -a "$src" "$dst"
-        fi
-        ;;
-      esac
-    done
-  done
 }
 
 apply_async_check_patch() {

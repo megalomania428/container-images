@@ -17,6 +17,10 @@ debian)
   exit 66
   ;;
 esac
+if [[ ! -s '/downloads/docker.asc' || ! -r '/downloads/docker.asc' ]]; then
+  echo 'Missing build input: /downloads/docker.asc; prepare recipe downloads first.' >&2
+  exit 1
+fi
 
 # generic packages
 apt-get update
@@ -27,8 +31,7 @@ apt-get install -y --no-install-recommends systemd iproute2 python3-apt aptitude
 
 # https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository
 install -m 0755 -d /etc/apt/keyrings
-curl -fsSL "${docker_repo}/gpg" -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
+install -m 644 /downloads/docker.asc /etc/apt/keyrings/docker.asc
 echo \
   "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
   ${docker_repo} ${VERSION_CODENAME} stable" |

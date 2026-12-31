@@ -9,22 +9,17 @@ set -euo pipefail
 # Runs inside the texlive-myminimal container (or any derivative).
 # All TeX Live files are already present at /usr/local/texlive.
 # Usage: GANTRY_SOURCE=texlive-myminimal GANTRY_VERSION=003 build-appimage.sh
-# Requires appimagetool at /usr/local/bin/appimagetool.AppImage
+# Requires the inputs staged by the AppImage build.
 : "${GANTRY_SOURCE:?GANTRY_SOURCE must be set (e.g., texlive-myminimal)}"
 : "${GANTRY_VERSION:?GANTRY_VERSION must be set (e.g., 003)}"
-APPIMAGETOOL='/usr/local/bin/appimagetool.AppImage'
-# Install tools required by appimagetool that are not in the texlive image,
-# and download appimagetool itself
+# shellcheck source=/dev/null
+source /workspace/_shared/install/appimage-tools.sh
+require_appimage_inputs
+# Install the tools needed by appimagetool but not included in the TeX Live image.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y --no-install-recommends fuse file curl
 rm -rf /var/lib/apt/lists/*
-if [[ ! -x "${APPIMAGETOOL}" ]]; then
-  echo "Downloading appimagetool…"
-  curl -sLo "${APPIMAGETOOL}" "https://github.com/AppImage/appimagetool/releases/latest/\
-download/appimagetool-$(uname -m).AppImage"
-  chmod +x "${APPIMAGETOOL}"
-fi
 APP_NAME="${GANTRY_SOURCE}-${GANTRY_VERSION}"
 APPDIR="/tmp/${APP_NAME}.AppDir"
 rm -rf "${APPDIR}"
@@ -140,7 +135,7 @@ exec "\${TL_BIN}/xelatex" "\$@"
 APPRUN_EOF
 chmod +x "${APPDIR}/AppRun"
 echo "Building AppImage…"
-"${APPIMAGETOOL}" "${APPDIR}" "/tmp/${APP_NAME}.AppImage"
+run_appimagetool "${APPDIR}" "/tmp/${APP_NAME}.AppImage"
 mkdir -p /output
 cp "/tmp/${APP_NAME}.AppImage" /output/
 echo "Build finished successfully!"

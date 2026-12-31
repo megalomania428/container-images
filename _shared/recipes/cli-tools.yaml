@@ -1,0 +1,20 @@
+---
+# cspell:ignore grpcurl
+downloads:
+  # Pin kubectl and yq to the releases current at the audit instead of moving targets.
+  - url: https://dl.k8s.io/release/v1.38.0/bin/linux/amd64/kubectl
+    sha256: 1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd
+    dest: _shared/downloads/kubectl
+  - url: https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_amd64
+    sha256: 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9
+    dest: _shared/downloads/yq
+  # Keep Helm 3 to match the channel of the previous installer.
+  - url: https://get.helm.sh/helm-v3.22.2-linux-amd64.tar.gz
+    sha256: ceb5ab7ba9f8e973a79c23fe68b5932dbf4f943cb2de0679aaf54e68794a9ffd
+    dest: _shared/downloads/helm.tar.gz
+  # Keep the previously pinned grpcurl release so the switch to verified downloads
+  # does not also introduce an upgrade.
+  - url: "https://github.com/fullstorydev/grpcurl\
+      /releases/download/v1.9.1/grpcurl_1.9.1_linux_amd64.deb"
+    sha256: e9171cc41ad857d0bdae2847200de3daeaf0afbca2b221881883d456aa11afe9
+    dest: _shared/downloads/grpcurl.deb

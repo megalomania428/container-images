@@ -5,13 +5,15 @@ FROM ${BASE_IMAGE} AS runtime
 ARG PYENV_ROOT
 ENV PATH="/ansbl:$PATH"
 ENV PYENV_ROOT=${PYENV_ROOT}
-COPY _shared /files
-RUN /files/runtime.sh
 ARG PYENV_VERSION_PYTHON
+COPY _shared/files /files
+RUN --mount=type=bind,source=_shared/downloads,target=/downloads,ro \
+  /files/pyenv.sh --check-inputs && /files/runtime.sh
 ENV PYENV_VERSION_PYTHON=${PYENV_VERSION_PYTHON}
 
 FROM runtime AS builder
-RUN /files/pyenv.sh
+RUN --mount=type=bind,source=_shared/downloads,target=/downloads,ro \
+  /files/pyenv.sh
 
 FROM builder AS pip
 ARG TAG
@@ -25,7 +27,8 @@ RUN /files/configure.sh
 WORKDIR /ansible
 
 FROM ansible AS docker
-COPY _shared /files
-RUN /files/docker.sh
+COPY _shared/files /files
+RUN --mount=type=bind,source=_shared/downloads,target=/downloads,ro \
+  /files/docker.sh
 VOLUME ["/sys/fs/cgroup", "/tmp", "/run"]
 CMD ["/lib/systemd/systemd"]

@@ -1,4 +1,5 @@
 ---
+include: [cli-tools]
 version: "005"
 assets:
   - "_shared/install/systemd-docker/:_shared/install/systemd-docker"

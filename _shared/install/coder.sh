@@ -7,6 +7,13 @@
 # cspell:ignore runroot setcap squashfuse subgid subuid userdel userns utsns whois
 # cspell:ignore xfsprogs zstd
 set -ueo pipefail
+for input in kubectl yq helm.tar.gz grpcurl.deb; do
+  if [[ ! -s "/downloads/$input" || ! -r "/downloads/$input" ]]; then
+    printf 'Missing build input: /downloads/%s; prepare recipe downloads first.\n' \
+      "$input" >&2
+    exit 1
+  fi
+done
 # podman
 /files/shared/podman.sh
 # CODER_SYSTEMD=1: rootless podman image booted by systemd, legacy docker mode otherwise
@@ -66,17 +73,12 @@ pam_line='account sufficient pam_succeed_if.so uid = 0 use_uid quiet'
 sed -i "/^auth[[:space:]]\+sufficient[[:space:]]\+pam_rootok\.so$/a ${pam_line}" \
   /etc/pam.d/su
 
-# direct download
 mkdir -vp /usr/local/bin
 cd /usr/local/bin
-curl --progress-bar -Lo kubectl "https://dl.k8s.io/release/$(curl -sL \
-  https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-curl -Lo yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 \
-  --progress-bar
-chmod -v 755 kubectl yq
-curl -L https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
-curl -L "https://github.com/fullstorydev/grpcurl/releases/download/v1.9.1/grpcurl\
-_1.9.1_linux_amd64.deb" -o /files/grpcurl.deb && dpkg -i /files/grpcurl.deb
+install -m 755 /downloads/{kubectl,yq} .
+tar -xOzf /downloads/helm.tar.gz linux-amd64/helm >helm
+chmod 755 helm
+dpkg -i /downloads/grpcurl.deb
 
 # image configuration
 rm -Rf /root

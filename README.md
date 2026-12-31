@@ -62,6 +62,8 @@ GANTRY_SOURCE=postgres17-debian13 GANTRY_TARGET=post gantry test-appimage
 
 `GANTRY_APPIMAGE=1` selects the packaging variant during build. `appimage` uses the image declared by the recipe and writes to `appimage-output/`. With `skip`, it does not upload and `test-appimage` uses the local file. The last command requires a recipe with an AppImage post job.
 
+AppImage packaging requires amd64. Gantry stages the pinned packaging tool and runtime during the build. Run the build and packaging commands in the same checkout so packaging can read those inputs.
+
 ### Inputs and dry runs
 
 - `GANTRY_SOURCES` – space-separated source names for `matrix`, `build`, and `push`. `GANTRY_SOURCE` selects one source for `test`, `appimage`, or `test-appimage`.
@@ -71,6 +73,7 @@ GANTRY_SOURCE=postgres17-debian13 GANTRY_TARGET=post gantry test-appimage
 - `GANTRY_TARGET` – `build`, `pre`, `pre-<name>`, `post`, or `post-<name>`, according to the command and recipe.
 - `GANTRY_REGISTRY` defaults to `ghcr.io/megalomania428`; `GANTRY_DATE` sets the tag date (`YYYYMMDD`, local date by default).
 - `GANTRY_PYENV_VERSION` defaults to `3.11.17`. A recipe can override it with `python`.
+  - Ansible requires a pinned Python archive. For a new version, declare its URL and SHA256 with `dest: _shared/downloads/Python-<version>.tar.xz`. A missing archive stops the build without a network fallback in pyenv.
 
 `GANTRY_DRY_RUN=1` shows Podman commands and the text of test steps instead of running them. Git checkouts, downloads, context preparation, and patches are real. Publication commands print planned actions without writing to registries or GitHub. Run dry builds in a disposable copy if the prepared context must stay untouched.
 

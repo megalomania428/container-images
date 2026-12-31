@@ -1,12 +1,45 @@
 ---
+include: [appimage-tools, docker-key]
+params:
+  # Keep the existing Python default and explicit override. Pair each version with
+  # its checksum so the selected source archive can be verified before installation.
+  PYTHON_SOURCE_VERSION: "3.11.17"
+  PYTHON_SOURCE_SHA: bfb74ad39efae27cda510f134ab408e00f9992c56851cfc0b1cdb5646da11599
 assets:
-  - _shared/install/ansible/:_shared
-  - _shared/sudoers:_shared/sudoers
-  - _shared/prepare2check.sh:_shared/prepare2check.sh
-  - _shared/install/docker.sh:_shared/docker.sh
-  - asset: podman.sh:_shared/podman.sh
+  - _shared/install/ansible/:_shared/files
+  - _shared/sudoers:_shared/files/sudoers
+  - _shared/prepare2check.sh:_shared/files/prepare2check.sh
+  - _shared/install/docker.sh:_shared/files/docker.sh
+  - asset: podman.sh:_shared/files/podman.sh
     when: container
-file: _shared/Dockerfile
+downloads:
+  # Use the pyenv release current at the audit instead of an installer that tracks
+  # a moving branch.
+  - url: https://codeload.github.com/pyenv/pyenv/tar.gz/refs/tags/v2.9.1
+    sha256: aaf864123fb94b64913a71cf79e9e0e3a9cdd26a349ab1cbb5b6b0c4e5716e15
+    dest: _shared/downloads/pyenv.tar.gz
+  - url: "https://www.python.org/ftp/python\
+      /${PYTHON_SOURCE_VERSION}/Python-${PYTHON_SOURCE_VERSION}.tar.xz"
+    sha256: ${PYTHON_SOURCE_SHA}
+    dest: _shared/downloads/Python-${PYTHON_SOURCE_VERSION}.tar.xz
+  # Pin three matching Rust components to build libcst on the older Ubuntu stage
+  # without relying on rustup.
+  - url: "https://static.rust-lang.org\
+      /dist/2026-12-24/rustc-1.101.0-x86_64-unknown-linux-gnu.tar.xz"
+    sha256: e4b015cbd2cc8abd44ab79e97f813e9f6053069ef1cb3093829d2f25e1a6baed
+    dest: _shared/downloads/rustc.tar.xz
+    when: appimage
+  - url: "https://static.rust-lang.org\
+      /dist/2026-12-24/rust-std-1.101.0-x86_64-unknown-linux-gnu.tar.xz"
+    sha256: 6114df92459b012144a6cdefd7779549344a115cb145d55541a51cba7719b3b4
+    dest: _shared/downloads/rust-std.tar.xz
+    when: appimage
+  - url: "https://static.rust-lang.org\
+      /dist/2026-12-24/cargo-1.101.0-x86_64-unknown-linux-gnu.tar.xz"
+    sha256: 3e345d27736d3fd84da125f6d9023c493bceaa3a8a6d5007cb3988a28fbca20e
+    dest: _shared/downloads/cargo.tar.xz
+    when: appimage
+file: _shared/files/Dockerfile
 stage: ansible
 build_args:
   BASE_IMAGE: mirror.gcr.io/ubuntu:24.04

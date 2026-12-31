@@ -2,3 +2,6 @@
 include: [ansible]
 version: "006"
 python: "3.14.8"
+params:
+  PYTHON_SOURCE_VERSION: "3.14.8"
+  PYTHON_SOURCE_SHA: c2215904f02b175596dc49351585104f4bc20341e1c47378b26a2c274360ce73

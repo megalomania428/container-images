@@ -6,5 +6,5 @@ ARG PG_MAJOR
 ARG PG_JIT
 ENV PG_MAJOR=${PG_MAJOR}
 ENV PG_JIT=${PG_JIT}
-COPY _shared /files
+COPY _shared/files /files
 RUN /files/apt.sh

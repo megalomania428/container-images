@@ -5,8 +5,9 @@ RUN rm -f /etc/apt/sources.list.d/* && \
   multiverse\ndeb http://azure.archive.ubuntu.com/ubuntu jammy-updates main restricted \
   universe multiverse\ndeb http://azure.archive.ubuntu.com/ubuntu jammy-security main \
   restricted universe multiverse\n' >/etc/apt/sources.list
-COPY _shared /files
-RUN /files/install/docker.sh
+COPY _shared/install /files/install
+RUN --mount=type=bind,source=_shared/downloads,target=/downloads,ro \
+  /files/install/docker.sh
 
 VOLUME ["/sys/fs/cgroup", "/tmp", "/run"]
 CMD ["/lib/systemd/systemd"]

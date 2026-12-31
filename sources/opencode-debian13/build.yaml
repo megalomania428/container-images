@@ -1,4 +1,5 @@
 ---
+include: [cli-tools]
 version: "002"
 assets:
   - "_shared/install/coder.sh:_shared/install/coder.sh"
@@ -7,5 +8,12 @@ assets:
 profile:
   ref: master
   git_config: _shared/install/profile.gitconfig
+downloads:
+  # The release repository redirects from the former raven428 owner.
+  - url: "https://github.com/megalomania428/opencode-ctrl\
+      /releases/download/v1.2.16p8/opencode-v1_2_16-linux-x64"
+    sha256: 640b4450efb82bbc897390e416c1516d1d7cbcedb35dd2a0aadccc829bc68336
+    dest: _shared/downloads/opencode
 patches:
   target: _shared
+  strict: true

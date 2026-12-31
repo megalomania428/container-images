@@ -17,7 +17,8 @@ case "${ID}" in
   ;;
 esac
 mkdir -vp /etc/apt/sources.list.d
-curl -fsSLm 11 "https://downloadcontent.opensuse.org/repositories/home:/alvistack\
+curl --retry 3 --retry-all-errors --retry-max-time 55 -fsSLm 11 \
+  "https://downloadcontent.opensuse.org/repositories/home:/alvistack\
 /${ID}_${VERSION_ID}/Release.key" -o /etc/apt/keyrings/alvistack.asc
 echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/alvistack.asc] \
 https://downloadcontent.opensuse.org/repositories/home:/alvistack/${ID}_${VERSION_ID} \

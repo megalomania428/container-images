@@ -1,4 +1,5 @@
 ---
+include: [cli-tools]
 version: "001"
 assets:
   - "_shared/install/coder.sh:_shared/install/coder.sh"

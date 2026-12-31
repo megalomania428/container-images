@@ -25,12 +25,21 @@ build_args: {PG_MAJOR: '${PG_MAJOR}', BASE_IMAGE: debian}
 appimage: {image: 'localhost/${TAG}:local', script: postgres/build-appimage.sh}
 `
 
+const downloadDigest = "0000000000000000000000000000000000000000000000000000000000000000"
+
 const ansibleFragment = `stage: ansible
 build_args: {BASE_IMAGE: 'ubuntu:24.04', KEEP: x}
 assets:
 - _shared/install/ansible/:_shared
 - {asset: 'podman.sh:_shared/podman.sh', when: container}
 - {asset: 'old.sh:_shared/old.sh', when: appimage}
+downloads:
+- {url: 'https://example.test/common', dest: _shared/common,
+sha256: ` + downloadDigest + `}
+- {url: 'https://example.test/container', dest: _shared/container,
+sha256: ` + downloadDigest + `, when: container}
+- {url: 'https://example.test/appimage', dest: _shared/appimage,
+sha256: ` + downloadDigest + `, when: appimage}
 extra_images: [{name: 'docker-${TAG}', stage: docker, when: container}]
 appimage: {image: 'localhost/${TAG}-appimage:local',
 script: ansible/build-appimage.sh,
@@ -95,6 +104,13 @@ func TestLoadVariant(t *testing.T) {
 		r.Jobs[0].Image != "docker-ansible-11" || r.Jobs[0].Steps[0] != "echo ${HOME}" {
 		t.Fatalf("%+v", r)
 	}
+	commonDownload := Download{URL: "https://example.test/common", Dest: "_shared/common",
+		SHA256: downloadDigest}
+	containerDownload := Download{URL: "https://example.test/container",
+		Dest: "_shared/container", SHA256: downloadDigest, When: "container"}
+	if !reflect.DeepEqual(r.Downloads, []Download{commonDownload, containerDownload}) {
+		t.Fatalf("container downloads: %+v", r.Downloads)
+	}
 	r, err = Load(root, "ansible-11", WithAppImage())
 	if err != nil {
 		t.Fatal(err)
@@ -105,6 +121,11 @@ func TestLoadVariant(t *testing.T) {
 		sources(r.Assets) != "_shared/install/ansible old.sh" || len(r.ExtraImages) != 0 ||
 		r.AppImage.Image != "localhost/ansible-11-appimage:local" {
 		t.Fatalf("%+v", r)
+	}
+	appDownload := Download{URL: "https://example.test/appimage", Dest: "_shared/appimage",
+		SHA256: downloadDigest, When: "appimage"}
+	if !reflect.DeepEqual(r.Downloads, []Download{commonDownload, appDownload}) {
+		t.Fatalf("AppImage downloads: %+v", r.Downloads)
 	}
 	if _, err := LoadAll(root); err != nil {
 		t.Fatal(err)
@@ -274,6 +295,16 @@ func TestLoadMergeErrors(t *testing.T) {
 			"", "", []string{"assets[0].when: line 2: the recipe builds no AppImage"},
 		},
 		{
+			"download when", app + "downloads: [{url: 'https://example.test/file', " +
+				"dest: _shared/file, sha256: " + downloadDigest + ", when: never}]\n", "", "",
+			[]string{"downloads[0].when: line 3: must be container or appimage"},
+		},
+		{
+			"download when without appimage", "downloads: [{url: 'https://example.test/file', " +
+				"dest: _shared/file, sha256: " + downloadDigest + ", when: appimage}]\n",
+			"", "", []string{"downloads[0].when: line 2: the recipe builds no AppImage"},
+		},
+		{
 			"when alone", "assets: [{when: container}]\n", "", "",
 			[]string{"assets[0]: line 2: asset is required"},
 		},
@@ -397,10 +428,14 @@ func TestLoadWhenParam(t *testing.T) {
 		"appimage: {image: i, script: s.sh}\n"
 	root := tree(t, map[string]string{
 		"_shared/recipes/f.yaml": "assets: [{asset: 'f:_shared/f', when: '${C}'}]\n" +
-			"extra_images: [{name: fa, stage: s, when: '${A}'}]\n",
+			"extra_images: [{name: fa, stage: s, when: '${A}'}]\n" +
+			"downloads: [{url: 'https://example.test/f', dest: _shared/f, " +
+			"sha256: " + downloadDigest + ", when: '${C}'}]\n",
 		"sources/x/build.yaml": good + app + "include: [f]\n" +
 			"assets: [{asset: 'r:_shared/r', when: '${A}'}]\n" +
-			"extra_images: [{name: rc, stage: s, when: '${C}'}]\n",
+			"extra_images: [{name: rc, stage: s, when: '${C}'}]\n" +
+			"downloads: [{url: 'https://example.test/r', dest: _shared/r, " +
+			"sha256: " + downloadDigest + ", when: '${A}'}]\n",
 	})
 	for _, tt := range []struct {
 		name, asset, image string
@@ -415,7 +450,8 @@ func TestLoadWhenParam(t *testing.T) {
 				t.Fatal(err)
 			}
 			if sources(r.Assets) != tt.asset || len(r.ExtraImages) != 1 ||
-				r.ExtraImages[0].Name != tt.image {
+				r.ExtraImages[0].Name != tt.image || len(r.Downloads) != 1 ||
+				r.Downloads[0].Dest != "_shared/"+tt.asset || r.Downloads[0].When != tt.name {
 				t.Fatalf("%+v", r)
 			}
 		})
@@ -447,6 +483,16 @@ func TestLoadWhenErrors(t *testing.T) {
 			app + "extra_images: [{name: '${NOPE}', stage: s, when: container}]\n", "",
 			[]Option{WithAppImage()},
 			"build.yaml: extra_images[0].name: line 3: unknown reference ${NOPE}",
+		},
+		{
+			"download unknown when", app + "downloads: [{url: 'https://example.test/f', " +
+				"dest: _shared/f, sha256: " + downloadDigest + ", when: '${NOPE}'}]\n", "",
+			nil, "build.yaml: downloads[0].when: line 3: unknown reference ${NOPE}",
+		},
+		{
+			"unused download still expands its url", app + "downloads: [{url: '${NOPE}', " +
+				"dest: _shared/f, sha256: " + downloadDigest + ", when: appimage}]\n", "",
+			nil, "build.yaml: downloads[0].url: line 3: unknown reference ${NOPE}",
 		},
 		{
 			"value of a param",

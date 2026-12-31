@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-patch="sources/${GANTRY_SOURCE}/_shared/async-check.patch"
+patch="sources/${GANTRY_SOURCE}/_shared/files/async-check.patch"
 tmp=$(mktemp "${patch}.XXXXXX")
 trap 'rm -f -- "${tmp}"' EXIT
 awk '/^--- .+site-packages\/ansible\/plugins\/action\/__init__/ { exit } { print }' \

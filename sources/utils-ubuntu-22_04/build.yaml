@@ -1,7 +1,23 @@
 ---
+include: [cli-tools]
 version: "001"
 assets:
   - "_shared/sudoers:_shared/sudoers"
 profile:
   ref: master
   git_config: _shared/install/profile.gitconfig
+# cspell:ignore jfcoz postgresqltuner
+downloads:
+  - url: https://packages.microsoft.com/keys/microsoft.asc
+    sha256: 2fa9c05d591a1582a9aba276272478c262e95ad00acf60eaee1644d93941e3c6
+    dest: _shared/downloads/microsoft.asc
+  - url: https://packages.microsoft.com/config/ubuntu/22.04/prod.list
+    sha256: 54d0a050a21eee01a6ef32bc5e39c74d30888c28ca2381f1673d5d87fbd1c35e
+    dest: _shared/downloads/mssql-release.list
+  - url: https://www.mongodb.org/static/pgp/server-6.0.asc
+    sha256: cd6a9764d43fa971d32b27fb6b6ec5234aed6432effc1b6d15c96ab7f941667d
+    dest: _shared/downloads/mongo.asc
+  - url: "https://raw.githubusercontent.com\
+      /jfcoz/postgresqltuner/f3768eeaa415d98594a0254042beb0afe01e8683/postgresqltuner.pl"
+    sha256: 8da307e255f35292e6a8008dd50c4dba026f51fedaee233e56d57f24261d45d9
+    dest: _shared/downloads/postgresqltuner.pl

@@ -3,6 +3,14 @@
 # cspell:ignore lshw lzop mongocli moreutils mysqltuner netcat nftables nmon overlayfs
 # cspell:ignore pixz postgresqltuner psmisc reptyr rootok squashfuse unixodbc whois zstd
 set -ueo pipefail
+for input in kubectl yq helm.tar.gz grpcurl.deb postgresqltuner.pl \
+  microsoft.asc mssql-release.list mongo.asc; do
+  if [[ ! -s "/downloads/$input" || ! -r "/downloads/$input" ]]; then
+    printf 'Missing build input: /downloads/%s; prepare recipe downloads first.\n' \
+      "$input" >&2
+    exit 1
+  fi
+done
 
 # generic packages
 apt-get update
@@ -28,17 +36,14 @@ sed -i "/^auth[[:space:]]\+sufficient[[:space:]]\+pam_rootok\.so$/a ${pam_line}"
   /etc/pam.d/su
 
 # https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-setup-tools
-curl -sL https://packages.microsoft.com/keys/microsoft.asc |
-  tee /etc/apt/trusted.gpg.d/microsoft.asc
-curl -sL https://packages.microsoft.com/config/ubuntu/22.04/prod.list |
-  tee /etc/apt/sources.list.d/mssql-release.list
+install -m 644 /downloads/microsoft.asc /etc/apt/trusted.gpg.d/microsoft.asc
+install -m 644 /downloads/mssql-release.list /etc/apt/sources.list.d/mssql-release.list
 apt-get update
 export ACCEPT_EULA=Y
 apt-get install -y --no-install-recommends mssql-tools18 unixodbc-dev
 
 # https://www.mongodb.com/docs/mongocli/current/install/
-curl -sL https://www.mongodb.org/static/pgp/server-6.0.asc |
-  tee /etc/apt/trusted.gpg.d/mongo.asc
+install -m 644 /downloads/mongo.asc /etc/apt/trusted.gpg.d/mongo.asc
 echo "deb [ arch=amd64,arm64 ] \
   https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/6.0 multiverse" |
   tee /etc/apt/sources.list.d/mongodb-org-6.0.list
@@ -46,19 +51,12 @@ apt-get update
 apt-get install -y --no-install-recommends mongocli mongodb-mongosh mongodb-database-tools
 apt-get clean
 
-# direct download
 mkdir -vp /usr/local/bin
-curl -L --progress-bar -o /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -L -s \
-  https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-curl -L https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 \
-  -o /usr/local/bin/yq --progress-bar
-curl -sL -o /usr/local/bin/postgresqltuner.pl \
-  https://raw.githubusercontent.com/jfcoz/postgresqltuner/master/postgresqltuner.pl
 cd /usr/local/bin
-chmod -v 755 kubectl yq postgresqltuner.pl
-curl -sL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
-curl -sL "https://github.com/fullstorydev/grpcurl/releases/download/v1.9.1/grpcurl\
-_1.9.1_linux_amd64.deb" -o /files/grpcurl.deb && dpkg -i /files/grpcurl.deb
+install -m 755 /downloads/{kubectl,yq,postgresqltuner.pl} .
+tar -xOzf /downloads/helm.tar.gz linux-amd64/helm >helm
+chmod 755 helm
+dpkg -i /downloads/grpcurl.deb
 
 # image configuration
 update-ca-certificates

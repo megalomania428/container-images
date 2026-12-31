@@ -312,7 +312,7 @@ func (m *merger) resolve(doc *yaml.Node, name string, o options) error {
 			return err
 		}
 	}
-	for _, key := range []string{"assets", "extra_images"} {
+	for _, key := range []string{"assets", "extra_images", "downloads"} {
 		if list := child(doc, key); list != nil {
 			if err := m.filter(list, key, app != nil, o.appImage); err != nil {
 				return err
