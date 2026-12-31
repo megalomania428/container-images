@@ -1,0 +1,21 @@
+---
+version: "000"
+upstream:
+  - url: https://github.com/sonatype/docker-nexus3.git
+    ref: 2bfb5e90dbdef601f98280fc7fda0f93b65dcf12 # DevSkim: ignore DS173237
+context: _shared/upstream
+file: _shared/upstream/Dockerfile.alpine.java21
+build_args:
+  NEXUS_VERSION: "3.91.1-04"
+downloads:
+  # yamllint disable-line rule:line-length
+  - url: https://download.sonatype.com/nexus/3/sonatype-nexus-repository-3.91.1-04-assembly.zip # editorconfig-checker-disable-line
+    sha256: a3facb6709c57fbc28b0b5ee7799cbcc0b587bf4e10027ca8651d5cea1233068
+    dest: _shared/downloads/nexus-3.91.1-04-assembly.zip
+patches:
+  target: _shared/upstream
+  strict: true
+copy:
+  - src: _shared/downloads/nexus-3.91.1-04-assembly.zip
+    dst: _shared/upstream/nexus-input/assembly.zip
+    after_patches: true

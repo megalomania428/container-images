@@ -1,0 +1,27 @@
+diff -ruN -x .git a/Dockerfile.alpine.java21 b/Dockerfile.alpine.java21
+--- a/Dockerfile.alpine.java21	2026-12-31 18:08:52.214302938 +0000
++++ b/Dockerfile.alpine.java21	2026-12-31 18:27:35.734437571 +0000
+@@ -37,8 +37,6 @@
+       io.openshift.tags="Sonatype,Nexus,Repository Manager"
+ 
+ ARG NEXUS_VERSION=3.91.1-04
+-ARG NEXUS_DOWNLOAD_URL=https://download.sonatype.com/nexus/3/sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip
+-ARG NEXUS_DOWNLOAD_SHA256_HASH=a3facb6709c57fbc28b0b5ee7799cbcc0b587bf4e10027ca8651d5cea1233068
+ 
+ # configure nexus runtime
+ ENV SONATYPE_DIR=/opt/sonatype
+@@ -59,12 +57,8 @@
+ 
+ WORKDIR ${SONATYPE_DIR}
+ 
+-# Download nexus & setup directories
+-RUN curl -L ${NEXUS_DOWNLOAD_URL} --output sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip \
+-    && echo "${NEXUS_DOWNLOAD_SHA256_HASH} sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip" > sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip.sha256 \
+-    && sha256sum -c sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip.sha256 \
+-    && unzip sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip \
+-    && rm -f sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip sonatype-nexus-repository-${NEXUS_VERSION}-assembly.zip.sha256 \
++RUN --mount=type=bind,source=nexus-input,target=/nexus-input,ro \
++    unzip /nexus-input/assembly.zip \
+     && mv nexus-${NEXUS_VERSION} $NEXUS_HOME \
+     && chown -R nexus:nexus ${SONATYPE_WORK} \
+     && mv ${SONATYPE_WORK}/nexus3 ${NEXUS_DATA} \
