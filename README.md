@@ -1,6 +1,7 @@
 # Container images collection
 
 <!-- cspell:ignore dmisu -->
+<!-- markdownlint-disable MD013 -->
 
 [![repo test](https://github.com/megalomania428/container-images/actions/workflows/repo-test.yaml/badge.svg)](https://github.com/megalomania428/container-images/actions/workflows/repo-test.yaml)
 [![containers](https://github.com/megalomania428/container-images/actions/workflows/containers.yaml/badge.svg)](https://github.com/megalomania428/container-images/actions/workflows/containers.yaml)
@@ -15,21 +16,24 @@
 
 ## Local development
 
-Run commands from the repository root with Git, Podman, and the Go version in `golang/go.mod`. Some recipes also need `patch`, `tar`, or `xz` on the host. Put `gantry` on `PATH` or use the absolute path to the executable below.
+Run commands from the repository root with Git, Podman, and the Go version in `golang/go.mod`. Some recipes also need `patch`, `tar`, or `xz` on the host. The examples run gantry with `go run`, which needs nothing else:
 
 ```bash
-mkdir -p "$HOME/.local/bin"
+go -C golang run ./cmd/gantry check
+```
+
+To call `gantry` directly, install it and replace `go -C golang run ./cmd/gantry` with `gantry` in the examples. `go run` exits with 1 on any failure, while `gantry build` exits with the number of failed sources.
+
+```bash
 go -C golang build -o "$HOME/.local/bin/gantry" ./cmd/gantry
-export PATH="$HOME/.local/bin:$PATH"
-gantry check
 ```
 
 ### Build and test a container
 
 ```bash
-GANTRY_SOURCES=systemd-debian13 gantry build
+GANTRY_SOURCES=systemd-debian13 go -C golang run ./cmd/gantry build
 GANTRY_MODE=skip GANTRY_VERSION_SUFFIX=local \
-  GANTRY_SOURCE=systemd-debian13 GANTRY_TARGET=post gantry test
+  GANTRY_SOURCE=systemd-debian13 GANTRY_TARGET=post go -C golang run ./cmd/gantry test
 ```
 
 `build` includes `depends` sources and extra images. It reports the number of failed selected sources as its exit status, capped at 255. `test` runs one job and needs both `GANTRY_SOURCE` and `GANTRY_TARGET`. In `skip`, a container post job uses `localhost/<image>:local` without pulling it.
@@ -45,24 +49,43 @@ podman login ghcr.io
 export GANTRY_REGISTRY=ghcr.io/megalomania428
 export GANTRY_DATE="$(date +%Y%m%d)"
 export GANTRY_MODE=release GANTRY_VERSION_SUFFIX=manual
-GANTRY_SOURCES=systemd-debian13 gantry build
-GANTRY_SOURCES=systemd-debian13 gantry push
+GANTRY_SOURCES=systemd-debian13 go -C golang run ./cmd/gantry build
+GANTRY_SOURCES=systemd-debian13 go -C golang run ./cmd/gantry push
 ```
 
 The build prepares `latest`, version, date, and version-date tags as well as a local tag. In `dev` and `skip`, registry tags use version `999` and the build also prepares `dev.<suffix>`. Push applies the publication mode and keeps the local tag. It skips recipes with `container: false` and does not publish in `skip`.
 
-### Pack and test an AppImage
+### Pack and test AppImages
 
-```bash
-GANTRY_APPIMAGE=1 GANTRY_SOURCES=postgres17-debian13 gantry build
-export GANTRY_MODE=skip GANTRY_VERSION_SUFFIX=local
-GANTRY_SOURCE=postgres17-debian13 gantry appimage
-GANTRY_SOURCE=postgres17-debian13 GANTRY_TARGET=post gantry test-appimage
-```
+- List one or more sources in `sources`
 
-`GANTRY_APPIMAGE=1` selects the packaging variant during build. `appimage` uses the image declared by the recipe and writes to `appimage-output/`. With `skip`, it does not upload and `test-appimage` uses the local file. The last command requires a recipe with an AppImage post job.
+  ```bash
+  sources='ansible-11 postgres17-debian13'
+  GANTRY_APPIMAGE=1 GANTRY_SOURCES="$sources" go -C golang run ./cmd/gantry build
+  export GANTRY_MODE=skip GANTRY_VERSION_SUFFIX=local
+  for source in $sources; do
+    GANTRY_SOURCE="$source" go -C golang run ./cmd/gantry appimage
+  done
+  ```
 
-AppImage packaging requires amd64. Gantry stages the pinned packaging tool and runtime during the build. Run the build and packaging commands in the same checkout so packaging can read those inputs.
+- `GANTRY_APPIMAGE=1` selects the packaging variant during build. `appimage` packs one source with the image declared by its recipe and writes to `appimage-output/`. With `skip`, it does not upload.
+
+- Only recipes with an AppImage post job, such as the PostgreSQL ones, can test the packed local file:
+
+  ```bash
+  GANTRY_SOURCE=postgres17-debian13 GANTRY_TARGET=post go -C golang run ./cmd/gantry test-appimage
+  ```
+
+- AppImage packaging requires amd64. Gantry stages the pinned packaging tool and runtime during the build. Run the build and packaging commands in the same checkout so packaging can read those inputs.
+
+### Publish an AppImage release
+
+- Push a tag from `master`. The `appimages` workflow builds every AppImage source and uploads `<source>-<version>.AppImage` to the release of that tag, where `<version>` is the recipe `version`. Pushing the same tag again with `--force` rebuilds the files and replaces them in the release. Tags do not build containers.
+
+  ```bash
+  git checkout master && git pull
+  git tag -fm "$(git branch --show-current)" 011 && git push origin --force "$(git describe)"
+  ```
 
 ### Inputs and dry runs
 
